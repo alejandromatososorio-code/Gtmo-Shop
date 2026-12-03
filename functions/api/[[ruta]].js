@@ -1,0 +1,68 @@
+// API de la tienda: Cloudflare Pages Functions + D1. Binding: DB. Secretos: ADMIN_PASSWORD, SESSION_SECRET
+const enc=new TextEncoder(),DIA=()=>new Date().toISOString().slice(0,10);
+const J=(o,s=200,h={})=>new Response(JSON.stringify(o),{status:s,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...h}});
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+async function hmac(k,m){const x=await crypto.subtle.importKey("raw",enc.encode(k),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return b64(await crypto.subtle.sign("HMAC",x,enc.encode(m)))}
+async function sesion(req,env){const m=/(?:^|; )sid=([^;]+)/.exec(req.headers.get("cookie")||"");if(!m)return false;const[e,s]=m[1].split(".");return +e>Date.now()&&s===await hmac(env.SESSION_SECRET,"s"+e)}
+const t=(x,n)=>String(x??"").trim().slice(0,n),num=x=>Math.max(0,Math.round(+x||0));
+const lista=(x,n,m)=>(Array.isArray(x)?x:[]).map(v=>t(v,m)).filter(Boolean).slice(0,n);
+export function valProd(d){d=d||{};const p={i:t(d.i,20).replace(/[^\w-]/g,""),n:t(d.n,100),c:t(d.c,30),p:num(d.p),o:num(d.o),e:t(d.e,20)||"Nuevo",s:d.s?1:0,d:t(d.d,600),f:lista(d.f,10,80),g:lista(d.g,8,4).filter(k=>/^[a-z]{2,4}$/.test(k)),m:t(d.m,80).replace(/[^\w.-]/g,""),prov:t(d.prov,80),com:Math.min(100,Math.max(0,+d.com||0)),act:d.act===0||d.act===false?0:1};
+return p.i&&p.n&&p.c&&p.p>0?p:null}
+export function valConf(d){d=d||{};const pagos={},cats=[];
+for(const[k,v]of Object.entries(d.pagos||{}).slice(0,8))if(/^[a-z]{2,4}$/.test(k)&&t(v,30))pagos[k]=t(v,30);
+for(const c of(Array.isArray(d.cats)?d.cats:[]).slice(0,12))if(/^[a-z0-9-]{2,20}$/.test(c&&c.id)&&t(c.n,30))cats.push({id:c.id,n:t(c.n,30),e:t(c.e,4)||"📦"});
+const wa=String(d.wa||"").replace(/\D/g,"").slice(0,15);
+return t(d.marca,40)&&wa&&Object.keys(pagos).length&&cats.length?{marca:t(d.marca,40),wa,envio:t(d.envio,300),pagos,cats}:null}
+const pj=r=>({i:r.id,n:r.n,c:r.c,p:r.p,...(r.o?{o:r.o}:{}),e:r.e,s:r.s,d:r.d,f:JSON.parse(r.f),g:JSON.parse(r.g),...(r.m?{m:r.m}:{})});
+async function conf(db){const r=await db.prepare("SELECT k,v FROM config").all(),c={};for(const x of r.results)c[x.k]=JSON.parse(x.v);return c}
+const setConf=(db,c)=>Object.entries(c).map(([k,v])=>db.prepare("INSERT INTO config(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k,JSON.stringify(v)));
+const up=(db,p)=>db.prepare("INSERT INTO productos(id,n,c,p,o,e,s,d,f,g,m,prov,com,act) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET n=excluded.n,c=excluded.c,p=excluded.p,o=excluded.o,e=excluded.e,s=excluded.s,d=excluded.d,f=excluded.f,g=excluded.g,m=excluded.m,prov=excluded.prov,com=excluded.com,act=excluded.act").bind(p.i,p.n,p.c,p.p,p.o,p.e,p.s,p.d,JSON.stringify(p.f),JSON.stringify(p.g),p.m,p.prov,p.com,p.act);
+export async function onRequest({request:req,env,params}){
+const url=new URL(req.url),ruta=[].concat(params.ruta||[]).join("/"),m=req.method,db=env.DB,purge=()=>caches.default.delete(new Request(url.origin+"/api/catalogo"));
+if(!db)return J({error:"Base de datos no configurada"},503);
+try{
+if(ruta==="catalogo"&&m==="GET"){const key=new Request(url.origin+"/api/catalogo");let r=await caches.default.match(key);if(r)return r;
+const c=await conf(db);if(!c.marca)return J({error:"Catálogo vacío"},503);
+const p=await db.prepare("SELECT * FROM productos WHERE act=1 ORDER BY rowid").all();
+r=J({marca:c.marca,wa:c.wa,pagos:c.pagos,envio:c.envio,cats:c.cats,prods:p.results.map(pj)},200,{"cache-control":"public, max-age=60"});await caches.default.put(key,r.clone());return r}
+let b={};if(m!=="GET"){const o=req.headers.get("origin");if(o&&o!==url.origin)return J({error:"Origen no permitido"},403);
+if(m!=="DELETE"){if(!(req.headers.get("content-type")||"").includes("json"))return J({error:"Tipo no soportado"},415);b=await req.json().catch(()=>null);if(!b)return J({error:"JSON no válido"},400)}}
+if(ruta==="evento"&&m==="POST"){const tp=b.t==="v"||b.t==="w"?b.t:null,id=/^[\w-]{1,20}$/.test(b.id||"")?b.id:null;if(!tp||!id)return J({error:"Datos no válidos"},400);
+await db.prepare("INSERT INTO eventos(dia,tipo,pid,n) VALUES(?,?,?,1) ON CONFLICT(dia,tipo,pid) DO UPDATE SET n=n+1").bind(DIA(),tp,id).run();return J({ok:true})}
+if(ruta==="pedido"&&m==="POST"){const ip="p:"+(req.headers.get("cf-connecting-ip")||"x"),now=Date.now(),r=await db.prepare("SELECT n,ts FROM intentos WHERE ip=?").bind(ip).first(),vig=r&&now-r.ts<36e5;
+if(vig&&r.n>=20)return J({error:"Demasiados pedidos"},429);
+const ref=/^[A-Z0-9]{4,8}$/.test(b.ref||"")?b.ref:null,it=(Array.isArray(b.items)?b.items:[]).slice(0,20).map(x=>({i:t(x&&x.i,20),q:Math.min(20,num(x&&x.q))})).filter(x=>x.i&&x.q>0);
+if(!ref||!it.length)return J({error:"Datos no válidos"},400);
+const[ps,pv]=await Promise.all([db.prepare("SELECT id,n,p,com,prov FROM productos WHERE act=1 AND s=1 AND id IN ("+it.map(()=>"?").join(",")+")").bind(...it.map(x=>x.i)).all(),db.prepare("SELECT n,com FROM proveedores").all()]);
+const cd=Object.fromEntries(pv.results.map(x=>[x.n,x.com])),lin=[];
+for(const x of it){const p=ps.results.find(y=>y.id===x.i);if(p)lin.push({i:p.id,n:p.n,q:x.q,p:p.p,prov:p.prov,com:p.com>0?p.com:(cd[p.prov]||0)})}
+if(!lin.length)return J({error:"Productos no disponibles"},400);
+const total=lin.reduce((a,l)=>a+l.p*l.q,0),com=lin.reduce((a,l)=>a+Math.round(l.p*l.q*l.com/100),0);
+await db.batch([db.prepare("INSERT OR IGNORE INTO pedidos(ref,ts,cli,zona,pago,lin,total,com) VALUES(?,?,?,?,?,?,?,?)").bind(ref,now,t(b.n,60),t(b.z,120),t(b.pg,4),JSON.stringify(lin),total,com),
+db.prepare("INSERT INTO intentos(ip,n,ts) VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET n=excluded.n,ts=excluded.ts").bind(ip,vig?r.n+1:1,vig?r.ts:now)]);return J({ok:true})}
+if(!env.ADMIN_PASSWORD||!env.SESSION_SECRET||env.SESSION_SECRET.length<16)return J({error:"Faltan los secretos del servidor"},500);
+if(ruta==="login"&&m==="POST"){const ip=req.headers.get("cf-connecting-ip")||"x",now=Date.now(),r=await db.prepare("SELECT n,ts FROM intentos WHERE ip=?").bind(ip).first();
+if(r&&r.n>=5&&now-r.ts<9e5)return J({error:"Demasiados intentos. Espera 15 minutos."},429);
+if(await hmac(env.SESSION_SECRET,"p"+t(b.clave,200))!==await hmac(env.SESSION_SECRET,"p"+env.ADMIN_PASSWORD)){const n=r&&now-r.ts<9e5?r.n+1:1;
+await db.prepare("INSERT INTO intentos(ip,n,ts) VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET n=excluded.n,ts=excluded.ts").bind(ip,n,now).run();return J({error:"Clave incorrecta"},401)}
+await db.prepare("DELETE FROM intentos WHERE ip=?").bind(ip).run();const e=now+432e5;
+return J({ok:true},200,{"set-cookie":"sid="+e+"."+await hmac(env.SESSION_SECRET,"s"+e)+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=43200"})}
+if(ruta==="logout"&&m==="POST")return J({ok:true},200,{"set-cookie":"sid=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0"});
+if(!ruta.startsWith("admin/"))return J({error:"No encontrado"},404);
+if(!await sesion(req,env))return J({error:"No autorizado"},401);
+if(ruta==="admin/datos"&&m==="GET"){const d7=new Date(Date.now()-6*864e5).toISOString().slice(0,10);
+const[c,p,ev,top,hoy]=await Promise.all([conf(db),db.prepare("SELECT * FROM productos ORDER BY rowid").all(),db.prepare("SELECT tipo,SUM(n) n FROM eventos WHERE dia>=? GROUP BY tipo").bind(d7).all(),
+db.prepare("SELECT pid,SUM(n) n FROM eventos WHERE tipo='v' AND dia>=? GROUP BY pid ORDER BY n DESC LIMIT 5").bind(d7).all(),db.prepare("SELECT COALESCE(SUM(n),0) n FROM eventos WHERE tipo='w' AND dia=?").bind(DIA()).first()]);
+const[pd,pr]=await Promise.all([db.prepare("SELECT id,ref,ts,est,cli,zona,pago,lin,total,com,cob,nota FROM pedidos ORDER BY id DESC LIMIT 300").all(),db.prepare("SELECT n,tel,nota,com FROM proveedores ORDER BY n").all()]);
+return J({ped:pd.results.map(o=>({...o,lin:JSON.parse(o.lin)})),provs:pr.results,config:c,prods:p.results.map(r=>({...pj(r),prov:r.prov,com:r.com,act:r.act})),ev:ev.results,top:top.results,hoy:hoy.n})}
+if(ruta==="admin/producto"&&m==="POST"){const p=valProd(b);if(!p)return J({error:"Revisa nombre, categoría y precio"},400);await up(db,p).run();await purge();return J({ok:true,id:p.i})}
+if(ruta.startsWith("admin/producto/")&&m==="DELETE"){await db.prepare("DELETE FROM productos WHERE id=?").bind(ruta.slice(15)).run();await purge();return J({ok:true})}
+if(ruta==="admin/config"&&m==="POST"){const c=valConf(b);if(!c)return J({error:"Revisa marca, WhatsApp, pagos y categorías"},400);await db.batch(setConf(db,c));await purge();return J({ok:true})}
+if(ruta==="admin/pedido"&&m==="POST"){const id=num(b.id),est=["nuevo","confirmado","entregado","cancelado"].includes(b.est)?b.est:null;if(!id||!est)return J({error:"Datos no válidos"},400);
+await db.prepare("UPDATE pedidos SET est=?,cob=?,nota=? WHERE id=?").bind(est,b.cob?1:0,t(b.nota,300),id).run();return J({ok:true})}
+if(ruta==="admin/proveedor"&&m==="POST"){const n=t(b.n,80);if(!n)return J({error:"Falta el nombre"},400);
+await db.prepare("INSERT INTO proveedores(n,tel,nota,com) VALUES(?,?,?,?) ON CONFLICT(n) DO UPDATE SET tel=excluded.tel,nota=excluded.nota,com=excluded.com").bind(n,t(b.tel,40),t(b.nota,300),Math.min(100,Math.max(0,+b.com||0))).run();return J({ok:true})}
+if(ruta==="admin/importar"&&m==="POST"){const n=await db.prepare("SELECT COUNT(*) n FROM productos").first();if(n.n>0)return J({error:"Ya hay productos; no se importa encima"},409);
+const d=await(await env.ASSETS.fetch(new Request(url.origin+"/data/catalogo.json"))).json(),c=valConf(d);if(!c)return J({error:"Catálogo de ejemplo no válido"},500);
+await db.batch([...setConf(db,c),...d.prods.map(valProd).filter(Boolean).map(p=>up(db,p))]);await purge();return J({ok:true})}
+return J({error:"No encontrado"},404)}catch(e){console.error(e&&e.message);return J({error:"Error del servidor"},500)}}
