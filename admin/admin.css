@@ -1,6 +1,0 @@
-.kpi .box{margin-top:0}.kpi .big{overflow-wrap:anywhere;font-size:1.6rem;color:var(--accent)}.kpi span{color:var(--mute);font-size:.9rem}
-.box textarea{width:100%;padding:.7rem;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);font:inherit}
-.tools input[type=search]{flex:1;min-width:0;padding:.6rem;border:1px solid var(--line);border-radius:10px}
-fieldset{border:1px solid var(--line);border-radius:10px;padding:.7rem;display:grid;gap:.4rem}
-.ghost{background:#fff;color:var(--text);border:1px solid var(--line)}.danger{background:var(--hot)}.lines small{color:var(--mute)}
-.ped li{display:block}.pa{display:grid;gap:.5rem;margin-top:.6rem}.pa select,.pa input[data-k=nota]{padding:.5rem;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);min-height:44px}.lines .ft{margin:.3rem 0}
