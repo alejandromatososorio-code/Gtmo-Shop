@@ -1,9 +1,14 @@
 (function(){"use strict";
 const $=(s,c)=>(c||document).querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 const nf=n=>new Intl.NumberFormat("es").format(n),fmt=n=>nf(n)+" CUP",root=$("#adm");let D=null,tab="res",edit=null,q="",pe=null,fe="";
-async function api(m,p,b){const r=await fetch("/api/"+p,{method:m,headers:{"content-type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||"Error"),{st:r.status});return j}
+async function api(m,p,b){
+  let r;try{r=await fetch("/api/"+p,{method:m,headers:{"content-type":"application/json"},body:b?JSON.stringify(b):undefined})}catch(e){throw Object.assign(new Error("Sin conexión con el servidor. Revisa tu internet."),{st:0})}
+  const j=(r.headers.get("content-type")||"").includes("json")?await r.json().catch(()=>({})):null;
+  if(j===null)throw Object.assign(new Error(r.status===404||r.status===405?"Aquí no existe el servidor (/api). Este panel solo funciona en la dirección de Cloudflare Pages, no en github.io":"El servidor respondió algo inesperado ("+r.status+")"),{st:r.status,nosrv:1});
+  if(!r.ok)throw Object.assign(new Error(j.error||"Error"),{st:r.status});return j}
 const msg=t=>{const e=$("#toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),2600)};
-async function cargar(){try{D=await api("GET","admin/datos");draw()}catch(e){e.st===401?login():root.innerHTML=`<p class="box">${esc(e.message)}. Si es la primera vez, sigue los pasos del LEEME.</p>`}}
+const AYUDA=[[/Base de datos no configurada/i,"En Cloudflare: tu proyecto de Pages › Settings › Bindings › agrega «D1 database» con el nombre de variable DB y vuelve a desplegar."],[/secretos/i,"En Cloudflare: Settings › Variables and Secrets: crea ADMIN_PASSWORD y SESSION_SECRET (mínimo 16 caracteres) y vuelve a desplegar."],[/actualizar la base de datos/i,"En Cloudflare: D1 › tu base › Console: ejecuta db/fase4.sql y luego db/fase5.sql (una sola vez cada una)."],[/Aquí no existe el servidor/i,"Abre el panel desde la dirección que termina en .pages.dev (o tu dominio de Cloudflare) + /admin/."]];
+async function cargar(){try{D=await api("GET","admin/datos");draw()}catch(e){if(e.st===401)return login();const h=(AYUDA.find(a=>a[0].test(e.message))||[])[1]||"Si es la primera vez, sigue los pasos del LEEME.";root.innerHTML=`<section class="box"><h1>No se pudo abrir el panel</h1><p><b>${esc(e.message)}</b></p><p class="note">${esc(h)}</p><button class="btn" id="rt">Reintentar</button></section>`}}
 function login(){root.innerHTML=`<form class="box" id="lg"><h1>Panel de administración</h1><label>Clave<input type="password" id="ck" autocomplete="current-password" required></label><button class="btn" type="submit">Entrar</button><p class="note" id="le" role="alert"></p></form>`}
 function draw(){root.innerHTML=`<nav class="chips" aria-label="Secciones">${[["res","Resumen"],["ped","Pedidos"],["prod","Productos"],["cli","Clientes"],["prv","Proveedores"],["aj","Ajustes"]].map(([k,n])=>`<button class="chip" data-t="${k}" aria-pressed="${tab===k}">${n}</button>`).join("")}<button class="chip" id="out">Salir</button></nav>${({res,ped:pedV,prod:prods,cli:cliV,prv:prvV,aj:ajustes})[tab]()}`}
 function res(){const ev=k=>(D.ev.find(x=>x.tipo===k)||{n:0}).n,P=D.prods,nom=i=>(P.find(p=>p.i===i)||{n:i}).n;
@@ -30,6 +35,8 @@ function ajustes(){const c=D.config;return `<form class="box" id="cf"><h2>Ajuste
 <label>Texto de envío<textarea name="envio" rows="3" maxlength="300">${esc(c.envio)}</textarea></label>
 <label>Métodos de pago (una línea por método: clave=Nombre)<textarea name="pagos" rows="4">${esc(Object.entries(c.pagos||{}).map(([k,v])=>k+"="+v).join("\n"))}</textarea></label>
 <label>Categorías (una por línea: id|Nombre|emoji)<textarea name="cats" rows="5">${esc((c.cats||[]).map(x=>x.id+"|"+x.n+"|"+x.e).join("\n"))}</textarea></label>
+<label>Banners de la portada (una línea por banner: Título|Subtítulo|Botón|enlace|color|imagen). Colores: teal, orange, red, blue, purple, dark. Enlace: #/ofertas, #/categorias, #/c/electro… La imagen es opcional (archivo en img/banners/). Si lo dejas vacío se usan banners automáticos<textarea name="banners" rows="5" placeholder="Ofertas de diciembre|Hasta 20% en electrodomésticos|Ver ofertas|#/ofertas|red">${esc((c.banners||[]).map(x=>[x.t,x.s,x.b,x.l,x.c,x.m].join("|")).join("\n"))}</textarea></label>
+<label>Avisos para todos los clientes (uno por línea; opcional «Título|Texto»). Salen en la campana<textarea name="avisos" rows="3" maxlength="1500" placeholder="Entregas especiales esta semana|Pedidos hasta el jueves">${esc((c.avisos||[]).join("\n"))}</textarea></label>
 <button class="btn" type="submit">Guardar ajustes</button></form>${D.prods.length?"":`<section class="box"><h2>Empezar rápido</h2><p>Carga los 20 productos de ejemplo para editarlos.</p><button class="btn" id="imp">Importar catálogo de ejemplo</button></section>`}`}
 const ES=["nuevo","confirmado","entregado","cancelado"],fd=ts=>new Date(ts).toLocaleString("es",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
 function agg(){const m={},g=n=>m[n]||(m[n]={n,np:0,ped:0,vta:0,com:0,pen:0,tel:"",nota:"",cd:0});
@@ -50,6 +57,7 @@ function prvV(){const a=agg();return `${pe?`<form class="box" id="vf"><h2>Provee
 async function run(fn,ok){try{await fn();if(ok)msg(ok)}catch(e){msg(e.message)}}
 root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
 if(b.dataset.t){tab=b.dataset.t;edit=null;pe=null;draw()}
+else if(b.id==="rt")cargar();
 else if(b.id==="out")run(async()=>{await api("POST","logout",{});login()});
 else if(b.id==="nw"){edit={};draw();$("#pf").scrollIntoView()}
 else if(b.dataset.ed){edit=D.prods.find(p=>p.i===b.dataset.ed);draw();$("#pf").scrollIntoView()}
@@ -72,5 +80,7 @@ else if(f.id==="pf")run(async()=>{await api("POST","admin/producto",{i:edit.i||"
 else if(f.id==="vf")run(async()=>{await api("POST","admin/proveedor",{n:x.get("n"),tel:x.get("tel"),nota:x.get("nota"),com:x.get("com")});pe=null;await cargar()},"Proveedor guardado");
 else if(f.id==="cf")run(async()=>{await api("POST","admin/config",{marca:x.get("marca"),wa:x.get("wa"),envio:x.get("envio"),
 pagos:Object.fromEntries(String(x.get("pagos")).split("\n").map(l=>l.split("=")).filter(a=>a[0]&&a[1]).map(a=>[a[0].trim(),a.slice(1).join("=").trim()])),
-cats:String(x.get("cats")).split("\n").map(l=>l.split("|")).filter(a=>a[0]&&a[1]).map(a=>({id:a[0].trim(),n:a[1].trim(),e:(a[2]||"").trim()}))});await cargar()},"Ajustes guardados")});
+cats:String(x.get("cats")).split("\n").map(l=>l.split("|")).filter(a=>a[0]&&a[1]).map(a=>({id:a[0].trim(),n:a[1].trim(),e:(a[2]||"").trim()})),
+banners:String(x.get("banners")).split("\n").map(l=>l.split("|").map(v=>v.trim())).filter(a=>a[0]).map(a=>({t:a[0],s:a[1]||"",b:a[2]||"",l:a[3]||"",c:a[4]||"teal",m:a[5]||""})),
+avisos:String(x.get("avisos")).split("\n").map(v=>v.trim()).filter(Boolean)});await cargar()},"Ajustes guardados")});
 cargar()})();
