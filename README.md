@@ -3,19 +3,38 @@
 Tienda online de ventas en Guantánamo: catálogo, carrito y pedido por WhatsApp.
 
 ## Cómo funciona
-- **Cliente:** crea cuenta (nombre completo + Gmail) → completa perfil (teléfono, municipio) → datos de envío (zona, dirección, referencia) → agrega al carrito → indica hora aproximada y envía el pedido por WhatsApp.
-- **Tú:** panel en `/admin/` (pedidos, productos, clientes, proveedores, ajustes).
+- **Cliente:** entra con Google o crea cuenta con su correo → completa perfil (teléfono, municipio) → datos de envío → agrega al carrito → indica hora aproximada y envía el pedido por WhatsApp.
+- **Pantallas:** Inicio (banner de promociones), Categorías, Carrito y Perfil en la barra inferior; campana de avisos; menú lateral (☰).
+- **Tú:** panel en `/admin/` (pedidos, productos, clientes, proveedores, ajustes y banners).
 
 ## Archivos
-- `js/util.js` helpers · `js/cuenta.js` cuenta, perfil, envío y **tarifas** · `js/pedido.js` carrito y mensaje de WhatsApp · `js/app.js` catálogo y rutas.
-- Tarifas y zonas de domicilio: bloque `ENVIO` al inicio de `js/cuenta.js`.
+- `js/config.js` datos públicos de Supabase · `js/auth.js` Google y correo+contraseña · `js/cuenta.js` perfil, envío y **tarifas** (bloque `ENVIO`) · `js/pedido.js` carrito y WhatsApp · `js/shell.js` menú, avisos y banner · `js/app.js` catálogo y rutas.
+- `js/vendor/supabase.js` librería oficial `@supabase/supabase-js` 2.119.2 (MIT), se carga solo al iniciar sesión.
 - `functions/api/[[ruta]].js` API (Cloudflare Pages Functions + D1). `db/` esquemas SQL.
 
-## Publicar una actualización (Cloudflare Pages + D1)
-1. En la consola de D1 ejecuta `db/fase4.sql` **una sola vez** (antes de subir el código).
+## IMPORTANTE: dónde se publica
+La API, el panel y la captación de clientes **solo funcionan en Cloudflare Pages** (con D1). En GitHub Pages (`*.github.io`) la tienda se ve, pero no hay `/api`: ni panel ni leads. Usa la dirección `.pages.dev` o tu dominio.
+
+## Publicar esta versión (Cloudflare Pages + D1)
+1. D1 › tu base › Console: ejecuta `db/fase4.sql` (si no lo hiciste) y **`db/fase5.sql`**, una sola vez cada uno, ANTES de subir el código.
 2. Sube los archivos al repositorio. Cloudflare publica solo.
-3. Verifica en Ajustes del panel que el nombre sea «Gtmo Shop».
+3. Cloudflare › Settings › Bindings: D1 con variable `DB`. Variables y secretos: `ADMIN_PASSWORD`, `SESSION_SECRET` (16+ caracteres).
+
+## Activar el inicio de sesión (Supabase + Google)
+1. Supabase: crea un proyecto. Authentication › URL Configuration: **Site URL** = tu dirección de Cloudflare; **Redirect URLs**: añade esa misma dirección (y la de github.io si la usas).
+2. Google Cloud Console › APIs y servicios › Pantalla de consentimiento (Externo) › Credenciales › ID de cliente OAuth (Aplicación web). En «URI de redireccionamiento autorizados» pon `https://TU-PROYECTO.supabase.co/auth/v1/callback`.
+3. Supabase › Authentication › Sign In / Providers › Google: activa y pega el Client ID y el Client Secret.
+4. Supabase › Project Settings › API: copia la URL y la clave *publishable* en `js/config.js` (son públicas, no secretas).
+5. Cloudflare › Variables: `SUPABASE_URL` (la misma URL) y `SUPABASE_KEY` (la misma clave publishable). El servidor las usa para comprobar que el correo del cliente es real.
+6. Opcional: Authentication › Sign In / Providers › Email: activa «Confirm email» para que solo entren correos reales (recomendado para email marketing).
+Mientras `js/config.js` esté vacío, la tienda usa el registro local de antes (nombre + Gmail).
+
+## Clientes y email marketing
+Panel › Clientes: lista, CSV y copiar correos. **Solo escribe a quienes tienen «Acepta correos»**. Cada cliente puede cambiar ese permiso en su perfil.
+
+## Banners y avisos
+Panel › Ajustes: una línea por banner `Título|Subtítulo|Botón|enlace|color|imagen`. Imágenes opcionales en `img/banners/`.
 
 ## Importante
-- Cuentas y captación de clientes **solo se guardan en el servidor** con Cloudflare + D1. En GitHub Pages la cuenta queda guardada únicamente en el dispositivo del cliente.
-- Secretos (`ADMIN_PASSWORD`, `SESSION_SECRET`) solo en el panel de Cloudflare, nunca en el repositorio.
+- Secretos (`ADMIN_PASSWORD`, `SESSION_SECRET`) solo en Cloudflare, nunca en el repositorio.
+- Antes de vender de verdad, reemplaza los productos de muestra desde el panel.
