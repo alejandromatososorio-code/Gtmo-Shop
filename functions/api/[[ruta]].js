@@ -6,6 +6,13 @@ async function hmac(k,m){const x=await crypto.subtle.importKey("raw",enc.encode(
 async function sesion(req,env){const m=/(?:^|; )sid=([^;]+)/.exec(req.headers.get("cookie")||"");if(!m)return false;const[e,s]=m[1].split(".");return +e>Date.now()&&s===await hmac(env.SESSION_SECRET,"s"+e)}
 const sha=async m=>b64(await crypto.subtle.digest("SHA-256",enc.encode(m)));
 const MUNIS=["Guantánamo","Manuel Tames","El Salvador","San Antonio","Imías","Baracoa"];
+// Verifica con Supabase el token de sesión del cliente y devuelve el usuario (o null). Variables: SUPABASE_URL, SUPABASE_KEY
+async function usuarioSb(req,env){
+  const m=/^Bearer ([\w.-]{20,4000})$/.exec(req.headers.get("authorization")||"");
+  if(!m||!env.SUPABASE_URL||!env.SUPABASE_KEY)return null;
+  try{const r=await fetch(String(env.SUPABASE_URL).replace(/\/+$/,"")+"/auth/v1/user",{headers:{apikey:env.SUPABASE_KEY,authorization:"Bearer "+m[1]}});
+    if(!r.ok)return null;const u=await r.json();return u&&u.id&&u.email?u:null}catch(e){return null}
+}
 const t=(x,n)=>String(x??"").trim().slice(0,n),num=x=>Math.max(0,Math.round(+x||0));
 const lista=(x,n,m)=>(Array.isArray(x)?x:[]).map(v=>t(v,m)).filter(Boolean).slice(0,n);
 export function valProd(d){d=d||{};const p={i:t(d.i,20).replace(/[^\w-]/g,""),n:t(d.n,100),c:t(d.c,30),p:num(d.p),o:num(d.o),e:t(d.e,20)||"Nuevo",s:d.s?1:0,d:t(d.d,600),f:lista(d.f,10,80),g:lista(d.g,8,4).filter(k=>/^[a-z]{2,4}$/.test(k)),m:t(d.m,80).replace(/[^\w.-]/g,""),t:d.t==="g"?"g":"p",prov:t(d.prov,80),com:Math.min(100,Math.max(0,+d.com||0)),act:d.act===0||d.act===false?0:1};
@@ -14,7 +21,9 @@ export function valConf(d){d=d||{};const pagos={},cats=[];
 for(const[k,v]of Object.entries(d.pagos||{}).slice(0,8))if(/^[a-z]{2,4}$/.test(k)&&t(v,30))pagos[k]=t(v,30);
 for(const c of(Array.isArray(d.cats)?d.cats:[]).slice(0,12))if(/^[a-z0-9-]{2,20}$/.test(c&&c.id)&&t(c.n,30))cats.push({id:c.id,n:t(c.n,30),e:t(c.e,4)||"📦"});
 const wa=String(d.wa||"").replace(/\D/g,"").slice(0,15);
-return t(d.marca,40)&&wa&&Object.keys(pagos).length&&cats.length?{marca:t(d.marca,40),wa,envio:t(d.envio,300),pagos,cats}:null}
+const banners=(Array.isArray(d.banners)?d.banners:[]).slice(0,8).map(x=>({t:t(x&&x.t,60),s:t(x&&x.s,120),b:t(x&&x.b,24),l:/^(#\/[\w\/-]{0,60}|https:\/\/[^\s"'<>]{4,200})$/.test(String(x&&x.l||""))?String(x.l):"",c:["teal","orange","red","blue","purple","dark"].includes(x&&x.c)?x.c:"teal",m:t(x&&x.m,80).replace(/[^\w.-]/g,"").replace(/^\.+/,"")})).filter(x=>x.t);
+const avisos=(Array.isArray(d.avisos)?d.avisos:[]).slice(0,10).map(v=>t(v,200)).filter(Boolean);
+return t(d.marca,40)&&wa&&Object.keys(pagos).length&&cats.length?{marca:t(d.marca,40),wa,envio:t(d.envio,300),pagos,cats,banners,avisos}:null}
 const pj=r=>({i:r.id,n:r.n,c:r.c,p:r.p,...(r.o?{o:r.o}:{}),e:r.e,s:r.s,d:r.d,f:JSON.parse(r.f),g:JSON.parse(r.g),...(r.m?{m:r.m}:{}),...(r.t==="g"?{t:"g"}:{})});
 async function conf(db){const r=await db.prepare("SELECT k,v FROM config").all(),c={};for(const x of r.results)c[x.k]=JSON.parse(x.v);return c}
 const setConf=(db,c)=>Object.entries(c).map(([k,v])=>db.prepare("INSERT INTO config(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k,JSON.stringify(v)));
@@ -26,19 +35,28 @@ try{
 if(ruta==="catalogo"&&m==="GET"){const key=new Request(url.origin+"/api/catalogo");let r=await caches.default.match(key);if(r)return r;
 const c=await conf(db);if(!c.marca)return J({error:"Catálogo vacío"},503);
 const p=await db.prepare("SELECT * FROM productos WHERE act=1 ORDER BY rowid").all();
-r=J({marca:c.marca,wa:c.wa,pagos:c.pagos,envio:c.envio,cats:c.cats,prods:p.results.map(pj)},200,{"cache-control":"public, max-age=60"});await caches.default.put(key,r.clone());return r}
+r=J({marca:c.marca,wa:c.wa,pagos:c.pagos,envio:c.envio,cats:c.cats,banners:c.banners||[],avisos:c.avisos||[],prods:p.results.map(pj)},200,{"cache-control":"public, max-age=60"});await caches.default.put(key,r.clone());return r}
 let b={};if(m!=="GET"){const o=req.headers.get("origin");if(o&&o!==url.origin)return J({error:"Origen no permitido"},403);
 if(m!=="DELETE"){if(!(req.headers.get("content-type")||"").includes("json"))return J({error:"Tipo no soportado"},415);b=await req.json().catch(()=>null);if(!b)return J({error:"JSON no válido"},400)}}
 if(ruta==="evento"&&m==="POST"){const tp=b.t==="v"||b.t==="w"?b.t:null,id=/^[\w-]{1,20}$/.test(b.id||"")?b.id:null;if(!tp||!id)return J({error:"Datos no válidos"},400);
 await db.prepare("INSERT INTO eventos(dia,tipo,pid,n) VALUES(?,?,?,1) ON CONFLICT(dia,tipo,pid) DO UPDATE SET n=n+1").bind(DIA(),tp,id).run();return J({ok:true})}
+if(ruta==="perfil"&&m==="GET"){const u=await usuarioSb(req,env);if(!u)return J({error:"No autorizado"},401);
+const r=await db.prepare("SELECT nombre,tel,muni,zona,dir,ref,mk FROM leads WHERE email=?").bind(String(u.email).toLowerCase()).first();
+return J({ok:true,existe:!!r,n:r?r.nombre:"",t:r?r.tel:"",m:r?r.muni:"",z:r?r.zona:"",dir:r?r.dir:"",ref:r?r.ref:"",mk:r?r.mk:0})}
 if(ruta==="cuenta"&&m==="POST"){const ip="c:"+(req.headers.get("cf-connecting-ip")||"x"),now=Date.now(),r=await db.prepare("SELECT n,ts FROM intentos WHERE ip=?").bind(ip).first(),vig=r&&now-r.ts<36e5;
 if(vig&&r.n>=40)return J({error:"Demasiados intentos. Prueba más tarde."},429);
 if(b.web)return J({ok:true});
-const em=t(b.e,120).toLowerCase(),nom=t(b.n,80).replace(/\s+/g," "),tk=/^[a-f0-9]{32}$/.test(b.tk||"")?b.tk:null,tel=String(b.t||"").replace(/\D/g,"").slice(0,15),mu=MUNIS.includes(b.m)?b.m:"",zo=t(b.z,60);
-if(!/^[a-z0-9._%+-]{3,64}@gmail\.com$/.test(em)||nom.split(" ").length<2||nom.length<5||!tk)return J({error:"Datos no válidos"},400);
-const h=await sha(tk),ex=await db.prepare("SELECT tkh FROM leads WHERE email=?").bind(em).first(),st=[db.prepare("INSERT INTO intentos(ip,n,ts) VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET n=excluded.n,ts=excluded.ts").bind(ip,vig?r.n+1:1,vig?r.ts:now)];
-if(!ex)st.push(db.prepare("INSERT INTO leads(email,nombre,tel,muni,zona,mk,tkh,ts,upd) VALUES(?,?,?,?,?,?,?,?,?)").bind(em,nom,tel.length>=8?tel:"",mu,zo,b.mk?1:0,h,now,now));
-else if(ex.tkh===h)st.push(db.prepare("UPDATE leads SET nombre=?,tel=?,muni=?,zona=?,mk=?,upd=? WHERE email=?").bind(nom,tel.length>=8?tel:"",mu,zo,b.mk?1:0,now,em));
+const u=await usuarioSb(req,env);
+if(!u&&env.SUPABASE_URL)return J({error:"Inicia sesión para continuar"},401);
+const em=u?String(u.email).toLowerCase():t(b.e,120).toLowerCase(),tk=/^[a-f0-9]{32}$/.test(b.tk||"")?b.tk:null,tel=String(b.t||"").replace(/\D/g,"").slice(0,15),mu=MUNIS.includes(b.m)?b.m:"",zo=t(b.z,60),di=t(b.dir,160),rf=t(b.ref,120);
+let nom=t(b.n,80).replace(/\s+/g," ");
+if(!u&&(!/^[a-z0-9._%+-]{3,64}@gmail\.com$/.test(em)||nom.split(" ").length<2||nom.length<5||!tk))return J({error:"Datos no válidos"},400);
+const h=await sha(u?"sb:"+u.id:tk),ex=await db.prepare("SELECT tkh,nombre,tel,muni,zona,mk,dir,ref FROM leads WHERE email=?").bind(em).first();
+if(u&&nom.length<2)nom=ex?ex.nombre:t((u.user_metadata&&(u.user_metadata.full_name||u.user_metadata.name))||em.split("@")[0],80);
+const mk=b.mk===undefined?(ex?ex.mk:0):(b.mk?1:0),k=(n,o)=>n||(ex?ex[o]:""),tl=tel.length>=8?tel:"",
+st=[db.prepare("INSERT INTO intentos(ip,n,ts) VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET n=excluded.n,ts=excluded.ts").bind(ip,vig?r.n+1:1,vig?r.ts:now)];
+if(!ex)st.push(db.prepare("INSERT INTO leads(email,nombre,tel,muni,zona,mk,tkh,ts,upd,dir,ref) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind(em,nom,tl,mu,zo,mk,h,now,now,di,rf));
+else if(u||ex.tkh===h)st.push(db.prepare("UPDATE leads SET nombre=?,tel=?,muni=?,zona=?,mk=?,tkh=?,upd=?,dir=?,ref=? WHERE email=?").bind(nom,k(tl,"tel"),k(mu,"muni"),k(zo,"zona"),mk,h,now,k(di,"dir"),k(rf,"ref"),em));
 await db.batch(st);return J({ok:true})}
 if(ruta==="pedido"&&m==="POST"){const ip="p:"+(req.headers.get("cf-connecting-ip")||"x"),now=Date.now(),r=await db.prepare("SELECT n,ts FROM intentos WHERE ip=?").bind(ip).first(),vig=r&&now-r.ts<36e5;
 if(vig&&r.n>=20)return J({error:"Demasiados pedidos"},429);
@@ -78,4 +96,4 @@ await db.prepare("INSERT INTO proveedores(n,tel,nota,com) VALUES(?,?,?,?) ON CON
 if(ruta==="admin/importar"&&m==="POST"){const n=await db.prepare("SELECT COUNT(*) n FROM productos").first();if(n.n>0)return J({error:"Ya hay productos; no se importa encima"},409);
 const d=await(await env.ASSETS.fetch(new Request(url.origin+"/data/catalogo.json"))).json(),c=valConf(d);if(!c)return J({error:"Catálogo de ejemplo no válido"},500);
 await db.batch([...setConf(db,c),...d.prods.map(valProd).filter(Boolean).map(p=>up(db,p))]);await purge();return J({ok:true})}
-return J({error:"No encontrado"},404)}catch(e){console.error(e&&e.message);return J({error:"Error del servidor"},500)}}
+return J({error:"No encontrado"},404)}catch(e){const x=String(e&&e.message||"");console.error(x);if(/no such (table|column)/i.test(x))return J({error:"Falta actualizar la base de datos: ejecuta db/fase4.sql y db/fase5.sql en D1."},500);return J({error:"Error del servidor"},500)}}
