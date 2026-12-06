@@ -3,6 +3,6 @@
    Cópialos de Supabase › Project Settings › API (URL del proyecto y clave «publishable»).
    Mientras estén vacíos, la tienda usa el registro local de antes (nombre + Gmail). */
 window.GS_CFG={
-  supabaseUrl:"",   /* ej.: https://abcdefgh.supabase.co */
-  supabaseKey:""    /* ej.: sb_publishable_... */
+  supabaseUrl:"https://tkzrgaqglrgejxvisgnn.supabase.co",   /* ej.: https://abcdefgh.supabase.co */
+  supabaseKey:"sb_publishable_wJjxHw27aeAIxLWa2xp9kw_DTAuS6pb"    /* ej.: sb_publishable_... */
 };
