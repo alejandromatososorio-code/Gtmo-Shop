@@ -27,12 +27,14 @@ const clean=s=>String(s||"").trim().replace(/\s+/g," ");
 GS.okNombre=s=>{s=clean(s);const w=s.split(" ");return s.length>=5&&s.length<=80&&w.length>=2&&w[0].length>=2&&/^[\p{L}'.\- ]+$/u.test(s)};
 GS.tel=s=>{const d=String(s||"").replace(/\D/g,"");return d.length>=8&&d.length<=15?d:""};
 const okGmail=e=>/^[a-z0-9._%+-]{3,64}@gmail\.com$/.test(e);
+GS.okGmail=okGmail;GS.clean=clean;
 GS.zonaOk=(m,z)=>m==="Guantánamo"?own(ENVIO.zonas,z):m==="Manuel Tames"?z==="Jamaica":ENVIO.munis.includes(m)&&clean(z).length>=2;
 GS.estado=()=>{
-  const cuenta=!!acc,
+  const cuenta=!!acc&&(!(GS.auth&&GS.auth.enabled)||!!acc.sb),
     perfil=cuenta&&GS.okNombre(acc.n)&&!!GS.tel(prof.t)&&ENVIO.munis.includes(prof.m),
     envio=perfil&&GS.zonaOk(prof.m,env.z)&&clean(env.dir).length>=5&&clean(env.ref).length>=3,
     falta=[];
+  if(cuenta&&!GS.okNombre(acc.n))falta.push("nombre completo");
   if(cuenta&&!GS.tel(prof.t))falta.push("teléfono");
   if(cuenta&&!ENVIO.munis.includes(prof.m))falta.push("municipio");
   return{cuenta,perfil,envio,listo:envio,falta};
@@ -81,26 +83,26 @@ const avatar=()=>foto()?`<img src="${foto()}" alt="">`:acc?`<span aria-hidden="t
 GS.paintHead=()=>{const a=$("#acct");if(!a)return;const e=GS.estado();a.dataset.p=e.listo?"0":"1";
   a.setAttribute("aria-label",e.listo?"Mi cuenta":e.cuenta?"Mi cuenta: faltan datos por completar":"Crear mi cuenta");a.innerHTML=`<span class="av">${avatar()}</span>`};
 function banner(){
-  if(/^#\/(cuenta|envio)/.test(location.hash))return "";
+  if(!/^#?\/?$/.test(location.hash)||S.q)return "";
   const e=GS.estado();if(e.listo)return "";
-  const n=!e.cuenta?1:!e.perfil?2:3,
-    T=[["Crea tu cuenta gratis","Solo tu nombre completo y tu Gmail. Así guardamos tus datos y pides más rápido.","Crear mi cuenta","#/cuenta"],
-       ["Completa tu perfil","Falta: "+e.falta.join(" y ")+". Lo necesitamos para poder hacer tus pedidos.","Completar perfil","#/cuenta"],
-       ["Agrega tus datos de envío","Falta tu dirección de entrega: zona, dirección exacta y punto de referencia.","Completar envío","#/envio"]][n-1];
-  return `<aside class="gate-bar" aria-label="Completa tu cuenta"><ol class="stp" aria-label="Progreso">${["Cuenta","Perfil","Envío"].map((x,i)=>`<li class="${i+1<n?"ok":i+1===n?"now":""}">${i+1<n?"✓ ":(i+1)+" "}${x}</li>`).join("")}</ol><p><b>${T[0]}</b><br><span>${T[1]}</span></p><a class="btn sm" href="${T[3]}">${T[2]}</a></aside>`;
+  const T=!e.cuenta?["Crea tu cuenta o inicia sesión","#/cuenta"]:!e.perfil?["Completa tu perfil para poder pedir","#/cuenta"]:["Agrega tus datos de envío para poder pedir","#/envio"];
+  return `<a class="strip" href="${T[1]}"><span>${T[0]}</span><b aria-hidden="true">›</b></a>`;
 }
-GS.paint=()=>{const n=$("#nt");if(n)n.innerHTML=banner();GS.paintHead()};
+GS.paint=()=>{const n=$("#nt");if(n)n.innerHTML=banner();GS.paintHead();if(GS.shellPaint)GS.shellPaint()};
 
 /* ===== Sincronización con el servidor (captación de datos) ===== */
 async function sync(){
   if(!acc)return;
+  const sb=!!(GS.auth&&GS.auth.enabled),tkn=sb?await GS.auth.token():null;
+  if(sb&&!tkn)return;
   try{
-    const r=await fetch("/api/cuenta",{method:"POST",headers:{"content-type":"application/json"},
-      body:JSON.stringify({tk:tk(),n:acc.n,e:acc.e,mk:acc.mk?1:0,t:prof.t||"",m:prof.m||"",z:env.z||""})});
+    const h={"content-type":"application/json"};if(tkn)h.authorization="Bearer "+tkn;
+    const r=await fetch("/api/cuenta",{method:"POST",headers:h,
+      body:JSON.stringify({tk:tk(),n:acc.n,e:acc.e,mk:acc.mk?1:0,t:prof.t||"",m:prof.m||"",z:env.z||"",dir:env.dir||"",ref:env.ref||""})});
     if(r.ok&&acc){acc.sync=1;ls.set("acc",acc)}
   }catch(e){}
 }
-GS.syncPendiente=()=>{if(acc&&!acc.sync)sync()};
+GS.syncPendiente=()=>{if(acc&&!acc.sync)sync()};GS.sync=sync;
 const persistir=()=>{ls.set("acc",acc);ls.set("prof",prof);ls.set("env",env);S.ck=null};
 
 /* ===== Vistas ===== */
@@ -113,25 +115,26 @@ const regForm=()=>`<form class="box" data-f="reg" novalidate>
 <button class="btn" type="submit">Crear mi cuenta</button>
 <p class="note">Guardamos tu nombre y tu correo para gestionar tu cuenta. Para darte de baja o borrar tus datos, escríbenos por WhatsApp.</p></form>`;
 GS.cuentaV=()=>{
-  if(!acc)return `<h1 class="sec">Crea tu cuenta</h1><p class="note">Es gratis y toma menos de un minuto. Con ella guardas tus datos y haces tus pedidos más rápido.</p>${regForm()}`;
+  if(!GS.estado().cuenta)return GS.auth&&GS.auth.enabled?GS.authV():`<h1 class="sec">Crea tu cuenta</h1><p class="note">Es gratis y toma menos de un minuto. Con ella guardas tus datos y haces tus pedidos más rápido.</p>${regForm()}`;
   const st=GS.estado(),f=foto();
   return `<h1 class="sec">Mi perfil</h1>
 <form class="box" data-f="perfil" novalidate>
 <div class="avrow"><span class="av big">${avatar()}</span><div class="avbtns"><label class="btn sm ghost fbtn">${f?"Cambiar foto":"Subir foto"}<input class="vh" type="file" accept="image/*" data-foto></label>${f?`<button type="button" class="btn sm ghost" data-foto-del>Quitar</button>`:""}</div></div>
 <p class="hint">La foto es opcional y se queda solo en tu dispositivo.</p>
 <label>Nombre completo<input name="n" autocomplete="name" maxlength="80" required value="${esc(acc.n)}"></label>
-<label>Correo Gmail<input type="email" value="${esc(acc.e)}" readonly></label>
+<label>Correo<input type="email" value="${esc(acc.e)}" readonly></label>
 <label>Teléfono<input name="t" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="Ej.: 5X XXX XXX" value="${esc(prof.t)}"></label>
 <label>Provincia<select disabled aria-describedby="prv-n"><option>Guantánamo</option></select></label><p class="hint" id="prv-n">Por ahora solo atendemos la provincia de Guantánamo.</p>
 <label>Municipio<select name="m" required>${munisOpts(prof.m)}</select></label>
+<label class="chk"><input type="checkbox" name="mk"${acc.mk?" checked":""}> Quiero recibir ofertas y novedades por correo</label>
 <p class="err" role="alert"></p><button class="btn" type="submit">Guardar perfil</button></form>
 <section class="box"><h2>Datos de envío</h2>${st.envio?`<p>${esc(prof.m)} · ${esc(env.z)}<br>${esc(env.dir)}<br><small>Referencia: ${esc(env.ref)}</small></p>`:`<p class="note">${st.perfil?"Aún no los has completado.":"Primero guarda tu perfil."}</p>`}<a class="btn${st.perfil?"":" ghost"}" href="#/envio">${st.envio?"Editar datos de envío":"Completar datos de envío"}</a></section>
-<section class="box"><h2>Privacidad</h2><p class="note">Guardamos tu nombre, correo, teléfono y municipio para gestionar tu cuenta y enviarte novedades y ofertas. Tu dirección solo se comparte con tus pedidos. Para darte de baja o borrar tus datos, escríbenos por WhatsApp.</p><button type="button" class="btn ghost" data-logout>Cerrar sesión en este dispositivo</button></section>`;
+<section class="box"><h2>Privacidad</h2><p class="note">Guardamos tu nombre, correo, teléfono, municipio y datos de envío para gestionar tu cuenta y tus pedidos. Solo te escribimos con ofertas si lo aceptaste (puedes cambiarlo arriba). Para darte de baja o borrar tus datos, escríbenos por WhatsApp.</p><button type="button" class="btn ghost" data-logout>Cerrar sesión en este dispositivo</button></section>`;
 };
 GS.envioV=()=>{
   const st=GS.estado();
-  if(!st.cuenta)return `<section class="box"><h1>Primero crea tu cuenta</h1><p>Necesitamos tu nombre y tu Gmail antes de pedir tus datos de envío.</p><a class="btn" href="#/cuenta">Crear mi cuenta</a></section>`;
-  if(!st.perfil)return `<section class="box"><h1>Completa tu perfil</h1><p>Falta: ${esc(st.falta.join(" y "))}. Después podrás agregar tus datos de envío.</p><a class="btn" href="#/cuenta">Completar perfil</a></section>`;
+  if(!st.cuenta)return `<section class="box"><h1>Primero crea tu cuenta</h1><p>Necesitamos tu cuenta antes de pedir tus datos de envío.</p><a class="btn" href="#/cuenta">Crear mi cuenta</a></section>`;
+  if(!st.perfil)return `<section class="box"><h1>Completa tu perfil</h1><p>Falta: ${esc(st.falta.join(", "))}. Después podrás agregar tus datos de envío.</p><a class="btn" href="#/cuenta">Completar perfil</a></section>`;
   return `<p class="bc"><a href="#/cuenta">Mi perfil</a> / Datos de envío</p><h1 class="sec">Datos de envío</h1>
 <form class="box" data-f="envio" novalidate>
 <label>Municipio<input value="${esc(prof.m)}" readonly></label><p class="hint">Es el municipio de tu perfil. <a class="lk" href="#/cuenta">Cambiarlo</a></p>
@@ -161,7 +164,7 @@ function guardarPerfil(f){
   if(!t)return err(f,"Escribe un teléfono válido para poder contactarte.","t");
   if(!ENVIO.munis.includes(m))return err(f,"Selecciona tu municipio.","m");
   const antes=GS.estado();
-  acc.n=n;acc.sync=0;prof={t,m};
+  acc.n=n;acc.sync=0;acc.mk=x.has("mk")?1:0;prof={t,m};
   if(!GS.zonaOk(m,env.z))env.z=m==="Manuel Tames"?"Jamaica":"";
   persistir();sync();GS.paint();
   const st=GS.estado();
@@ -179,8 +182,9 @@ function guardarEnvio(f){
   if(!antes.listo){toast("¡Todo listo! Ya puedes hacer pedidos");const nx=GS.next||"#/";GS.next="";go(nx)}
   else toast("Datos de envío guardados");
 }
-function cerrarSesion(){
+async function cerrarSesion(){
   if(!confirm("¿Cerrar sesión en este dispositivo? Se borrarán tu perfil y tus datos de envío guardados aquí."))return;
+  try{if(GS.auth&&GS.auth.enabled)await GS.auth.signOut()}catch(e){}
   ["acc","prof","env","foto"].forEach(k=>ls.del(k));
   acc=null;prof={t:"",m:""};env={z:"",dir:"",ref:""};S.ck=null;GS.paint();toast("Sesión cerrada");go("#/");
 }
@@ -200,15 +204,15 @@ async function procesarFoto(file){
 
 /* ===== Bienvenida: se abre al entrar si aún no hay cuenta ===== */
 GS.bienvenida=()=>{
-  if(acc||/^#\/cuenta/.test(location.hash)||typeof HTMLDialogElement==="undefined")return;
+  if(GS.estado().cuenta||/^#\/cuenta/.test(location.hash)||typeof HTMLDialogElement==="undefined"||(GS.auth&&GS.auth.volviendo&&GS.auth.volviendo()))return;
   try{if(sessionStorage.getItem("gsw"))return;sessionStorage.setItem("gsw","1")}catch(e){}
-  const d=document.createElement("dialog");d.className="dlg";d.setAttribute("aria-labelledby","w-t");
-  d.innerHTML=`<div class="dlgin"><h2 id="w-t">Bienvenido a Gtmo Shop</h2><p>Crea tu cuenta gratis: guardamos tus datos de envío para que pidas más rápido y te avisamos de las ofertas.</p>${regForm()}<button type="button" class="btn ghost" data-wclose>Ahora no, solo quiero mirar</button></div>`;
+  const on=GS.auth&&GS.auth.enabled,d=document.createElement("dialog");d.className="dlg";d.setAttribute("aria-labelledby","w-t");
+  d.innerHTML=`<div class="dlgin"><h2 id="w-t">Bienvenido a Gtmo Shop</h2><p class="note">${on?"Entra o crea tu cuenta gratis: guardamos tus datos de envío para que pidas más rápido y te avisamos de las ofertas.":"Crea tu cuenta gratis: guardamos tus datos de envío para que pidas más rápido y te avisamos de las ofertas."}</p>${on?GS.welcomeAuth():regForm()}<button type="button" class="btn ghost" data-wclose>Ahora no, solo quiero mirar</button></div>`;
   document.body.appendChild(d);d.addEventListener("close",()=>d.remove());d.showModal();
 };
 
 /* ===== Eventos delegados ===== */
-document.addEventListener("submit",e=>{const f=e.target;if(!f||!f.dataset||!f.dataset.f)return;e.preventDefault();({reg:registrar,perfil:guardarPerfil,envio:guardarEnvio})[f.dataset.f](f)});
+document.addEventListener("submit",e=>{const f=e.target;if(!f||!f.dataset||!f.dataset.f)return;const fn=({reg:registrar,perfil:guardarPerfil,envio:guardarEnvio})[f.dataset.f];if(!fn)return;e.preventDefault();fn(f)});
 document.addEventListener("click",e=>{
   const t=e.target.closest&&e.target.closest("[data-info],[data-logout],[data-foto-del],[data-wclose],[data-next]");if(!t)return;
   if(t.dataset.info){const p=document.getElementById(t.dataset.info);if(p){p.hidden=!p.hidden;t.setAttribute("aria-expanded",String(!p.hidden))}}
@@ -222,4 +226,6 @@ document.addEventListener("change",e=>{
   if(t.matches&&t.matches("[data-foto]"))procesarFoto(t.files&&t.files[0]);
   else if(t.name==="z"&&t.form&&t.form.dataset.f==="envio"){const p=$("#tarifa");if(p)p.textContent=tarifaTxt(prof.m,t.value)}
 });
+GS.go=go;GS.err=err;GS.avatar=avatar;
+GS.core={acc:()=>acc,setAcc:v=>{acc=v},prof:()=>prof,setProf:v=>{prof=v},env:()=>env,setEnv:v=>{env=v},persist:persistir};
 })();

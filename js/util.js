@@ -7,6 +7,7 @@ GS.esc=s=>String(s==null?"":s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">
 GS.norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 GS.nf=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,".");
 GS.fmt=n=>GS.nf(n)+" CUP";
+GS.hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
 GS.ls={
   get(k,f){try{const v=JSON.parse(localStorage.getItem(k));return v==null?f:v}catch(e){return f}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},

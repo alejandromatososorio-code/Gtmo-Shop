@@ -7,8 +7,9 @@ const count=()=>Object.values(S.cart).reduce((a,b)=>a+b,0);
 const subtotal=()=>items().reduce((a,x)=>a+x.p.p*x.q,0);
 function save(bump){
   ls.set("cart",S.cart);ls.set("fav",S.fav);
-  const n=count(),b=$("#cn");b.textContent=n;b.hidden=!n;
-  if(bump){b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump")}
+  const n=count();
+  $$(".cc").forEach(b=>{b.textContent=n;b.hidden=!n;if(bump){b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump")}});
+  if(GS.shellPaint)GS.shellPaint();
 }
 function add(id,q){const p=P(id);if(!p||!p.s)return false;S.cart[id]=Math.min(20,(S.cart[id]||0)+q);if(S.cart[id]<=0)delete S.cart[id];save(q>0);return true}
 
