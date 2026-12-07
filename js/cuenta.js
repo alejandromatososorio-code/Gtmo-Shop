@@ -206,8 +206,10 @@ async function procesarFoto(file){
 GS.bienvenida=()=>{
   if(GS.estado().cuenta||/^#\/cuenta/.test(location.hash)||typeof HTMLDialogElement==="undefined"||(GS.auth&&GS.auth.volviendo&&GS.auth.volviendo()))return;
   try{if(sessionStorage.getItem("gsw"))return;sessionStorage.setItem("gsw","1")}catch(e){}
-  const on=GS.auth&&GS.auth.enabled,d=document.createElement("dialog");d.className="dlg";d.setAttribute("aria-labelledby","w-t");
-  d.innerHTML=`<div class="dlgin"><h2 id="w-t">Bienvenido a Gtmo Shop</h2><p class="note">${on?"Entra o crea tu cuenta gratis: guardamos tus datos de envío para que pidas más rápido y te avisamos de las ofertas.":"Crea tu cuenta gratis: guardamos tus datos de envío para que pidas más rápido y te avisamos de las ofertas."}</p>${on?GS.welcomeAuth():regForm()}<button type="button" class="btn ghost" data-wclose>Ahora no, solo quiero mirar</button></div>`;
+  const on=GS.auth&&GS.auth.enabled,d=document.createElement("dialog");d.className="dlg bv";d.setAttribute("aria-labelledby","w-t");
+  d.innerHTML=`<div class="bv-hero"><button type="button" class="bv-x" data-wclose aria-label="Cerrar">${GS.ico("x",22)}</button><span class="bv-art" aria-hidden="true">${GS.ico("bag",34,1.8)}</span><h2 id="w-t" tabindex="-1" autofocus>Bienvenido a Gtmo Shop</h2><p>Crea tu cuenta gratis y guardamos tus datos de envío para que pidas más rápido.</p></div>
+<div class="dlgin"><ul class="bv-perks"><li>${GS.ico("zap",20)}Pide en segundos</li><li>${GS.ico("tag",20)}Ofertas y novedades</li><li>${GS.ico("truck",20)}Entrega a domicilio</li></ul>${on?GS.welcomeAuth():regForm()}</div>`;
+  d.addEventListener("click",e=>{if(e.target===d)d.close()});
   document.body.appendChild(d);d.addEventListener("close",()=>d.remove());d.showModal();
 };
 

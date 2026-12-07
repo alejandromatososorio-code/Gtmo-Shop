@@ -129,11 +129,11 @@ async function salirYa(){const s=sb||(stored()?await load().catch(()=>null):null
 
 /* ===== Pantallas ===== */
 const gIcon='<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.1 5.5c4.3-4 6.8-9.9 6.8-16.9z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.1-5.5c-2 1.3-4.6 2.1-8.8 2.1-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
-const mkBox='<label class="chk"><input type="checkbox" data-mkp checked> Quiero recibir ofertas y novedades por correo (opcional)</label>';
+const mkBox='<label class="chk mk"><input type="checkbox" data-mkp checked> Quiero recibir ofertas y novedades por correo (opcional)</label>';
 const gBtn='<button type="button" class="btn gbtn" data-google>'+gIcon+' Continuar con Google</button>';
 const eye=(n,ac,ph)=>`<div class="fld"><label for="pw">Contraseña</label><span class="pw"><input id="pw" name="p" type="password" required minlength="8" maxlength="72" autocomplete="${ac}" placeholder="${ph}"><button type="button" class="eye" data-eye aria-pressed="false" aria-label="Mostrar contraseña">Ver</button></span></div>`;
 const trap='<input class="trap" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">';
-GS.welcomeAuth=()=>`<div class="authbox">${mkBox}${gBtn}<div class="wbtns"><button type="button" class="btn" data-wgo="reg">Crear cuenta con mi correo</button><button type="button" class="btn ghost" data-wgo="login">Ya tengo cuenta · Iniciar sesión</button></div></div>`;
+GS.welcomeAuth=()=>`<div class="authbox">${gBtn}<p class="or"><span>o</span></p><div class="wbtns"><button type="button" class="btn" data-wgo="reg">Crear cuenta con mi correo</button><button type="button" class="btn ghost" data-wgo="login">Ya tengo cuenta · Iniciar sesión</button></div>${mkBox}</div>`;
 GS.authV=()=>{
   const m=GS.am||"reg";
   if(m==="check")return `<section class="box"><h1>${GS.checkReset?"Revisa tu correo":"Un último paso"}</h1><p>${GS.checkReset?"Si ese correo tiene cuenta, te enviamos un enlace para crear una contraseña nueva a ":"Te enviamos un enlace de confirmación a "}<b>${esc(GS.checkMail||"")}</b>.</p><p class="note">${GS.checkReset?"Ábrelo en este mismo navegador. Si no llega, mira en Spam.":"Ábrelo y luego vuelve aquí a iniciar sesión. Si no llega, mira en Spam."}</p><button class="btn" data-am="login">Iniciar sesión</button></section>`;

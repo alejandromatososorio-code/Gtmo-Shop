@@ -17,7 +17,7 @@ function add(id,q){const p=P(id);if(!p||!p.s)return false;S.cart[id]=Math.min(20
 function initCk(){const a=GS.acc(),p=GS.prof(),e=GS.env(),old=S.ck||{};
   S.ck={n:a.n,t:p.t,m:p.m,z:e.z,dir:e.dir,ref:e.ref,tipo:"domicilio",hora:old.hora||""}}
 
-function lineas(){return `<ul class="lines">${items().map(({p,q})=>`<li><span class="ph mini c-${esc(p.c)}" aria-hidden="true">${C(p.c).e}</span><div><a href="#/p/${esc(p.i)}">${esc(p.n)}</a><br><small>${fmt(p.p)}</small></div><div class="qty"><button data-q="${esc(p.i)}" data-d="-1" aria-label="Quitar una unidad de ${esc(p.n)}">−</button><b>${q}</b><button data-q="${esc(p.i)}" data-d="1" aria-label="Agregar una unidad de ${esc(p.n)}">+</button></div></li>`).join("")}</ul>`}
+function lineas(){return `<ul class="lines">${items().map(({p,q})=>`<li><span class="ph mini c-${GS.ck(p.c)}" aria-hidden="true"><span class="ic">${GS.catIco(C(p.c),28)}</span></span><div><a href="#/p/${esc(p.i)}">${esc(p.n)}</a><br><small>${fmt(p.p)}</small></div><div class="qty"><button data-q="${esc(p.i)}" data-d="-1" aria-label="Quitar una unidad de ${esc(p.n)}">−</button><b>${q}</b><button data-q="${esc(p.i)}" data-d="1" aria-label="Agregar una unidad de ${esc(p.n)}">+</button></div></li>`).join("")}</ul>`}
 function gate(st){
   const [txt,href]=!st.cuenta?["Crear mi cuenta","#/cuenta"]:!st.perfil?["Completar mi perfil","#/cuenta"]:["Completar datos de envío","#/envio"];
   return `<section class="box gate"><h2>Antes de pedir, completa tus datos</h2><p class="note">Los necesitamos para coordinar tu entrega. Solo lo haces una vez.</p>

@@ -7,20 +7,21 @@ addEventListener("error",e=>{if(e.target&&e.target.tagName==="IMG"&&!e.target.cl
 
 function card(p){
   const c=C(p.c),off=p.o?Math.round((1-p.p/p.o)*100):0,f=S.fav.includes(p.i);
-  return `<article class="card"><a class="ph c-${esc(p.c)}" href="#/p/${esc(p.i)}" aria-label="${esc(p.n)}"><span aria-hidden="true">${c.e}</span>${img(p)}${off?`<i class="tag">-${off}%</i>`:""}${p.s?"":`<i class="tag out">Agotado</i>`}</a>
-<div class="bd"><h3><a href="#/p/${esc(p.i)}">${esc(p.n)}</a></h3><button class="fav" data-fav="${esc(p.i)}" aria-pressed="${f}" aria-label="Guardar ${esc(p.n)} en favoritos">♥</button>
-<p class="pr"><b>${fmt(p.p)}</b>${p.o?`<s>${fmt(p.o)}</s>`:""}</p><button class="btn sm" data-add="${esc(p.i)}"${p.s?"":" disabled"}>${p.s?"Agregar al carrito":"Agotado"}</button></div></article>`;
+  return `<article class="card"><a class="ph c-${GS.ck(p.c)}" href="#/p/${esc(p.i)}" aria-label="${esc(p.n)}"><span class="ic" aria-hidden="true">${GS.catIco(c,64)}</span>${img(p)}${off?`<i class="tag">-${off}%</i>`:""}${p.s?"":`<i class="tag out">Agotado</i>`}</a>
+<div class="bd"><h3><a href="#/p/${esc(p.i)}">${esc(p.n)}</a></h3><button class="fav" data-fav="${esc(p.i)}" aria-pressed="${f}" aria-label="Guardar ${esc(p.n)} en favoritos">${GS.ico("heart",22)}</button>
+<p class="pr"><b>${fmt(p.p)}</b>${p.o?`<s>${fmt(p.o)}</s>`:""}</p><button class="btn sm" data-add="${esc(p.i)}"${p.s?"":" disabled"}>${p.s?GS.ico("cartplus",18,2)+" Agregar":"Agotado"}</button></div></article>`;
 }
 const tools=(chk)=>`<div class="tools"><span id="cnt" aria-live="polite"></span>${chk?`<label class="chk"><input type="checkbox" id="off"${S.off?" checked":""}> Solo ofertas</label>`:""}<label>Ordenar <select id="sort"><option value="rel">Destacados</option><option value="asc">Menor precio</option><option value="desc">Mayor precio</option></select></label></div>`;
 function quick(){
   const d=S.d;
-  return `<nav class="qa" aria-label="Categorías"><a href="#/ofertas"><span class="qi c-off" aria-hidden="true">🔥</span>Ofertas</a>${d.cats.map(c=>`<a href="#/c/${esc(c.id)}"><span class="qi c-${esc(c.id)}" aria-hidden="true">${c.e}</span>${esc(c.n)}</a>`).join("")}</nav>`;
+  return `<nav class="qa" aria-label="Categorías"><a href="#/ofertas"><span class="qi c-off" aria-hidden="true">${GS.ico("flame",28)}</span>Ofertas</a>${d.cats.map(c=>`<a href="#/c/${esc(c.id)}"><span class="qi c-${GS.ck(c.id)}" aria-hidden="true">${GS.catIco(c,28)}</span>${esc(c.n)}</a>`).join("")}</nav>`;
 }
+const trust=()=>`<ul class="tr" aria-label="Ventajas de comprar en Gtmo Shop"><li>${GS.ico("truck",24)}Entrega a domicilio</li><li>${GS.ico("chat",24)}Pedido por WhatsApp</li><li>${GS.ico("wallet",24)}Varias formas de pago</li></ul>`;
 function home(){
   const d=S.d;
   if(S.q.trim())return `<h1 class="sec">Resultados para «${esc(S.q.trim())}»</h1>${tools(false)}<div class="grid" id="grid"></div>`;
   const of=d.prods.filter(p=>p.o&&p.s).slice(0,12);
-  return `<h1 class="vh">Gtmo Shop</h1>${GS.bannerHTML()}${quick()}`+
+  return `<h1 class="vh">Gtmo Shop</h1>${GS.bannerHTML()}${quick()}${trust()}`+
   (of.length?`<section aria-labelledby="h-of"><div class="sh"><h2 id="h-of">Ofertas</h2><a href="#/ofertas">Ver todas</a></div><div class="hs">${of.map(card).join("")}</div></section>`:"")+
   `<div class="sh"><h2>Todos los productos</h2></div>${tools(true)}<div class="grid" id="grid" data-all="1"></div>`;
 }
@@ -36,17 +37,17 @@ function drawGrid(){
 }
 const nf=()=>`<section class="box"><h1>No encontramos esa página</h1><a class="btn" href="#/">Volver al inicio</a></section>`;
 function catsV(){
-  return `<h1 class="sec">Categorías</h1><div class="cts">${S.d.cats.map(c=>{const n=S.d.prods.filter(p=>p.c===c.id).length;return `<a class="ct" href="#/c/${esc(c.id)}"><span class="qi c-${esc(c.id)}" aria-hidden="true">${c.e}</span><b>${esc(c.n)}</b><small>${n} ${n===1?"producto":"productos"}</small></a>`}).join("")}</div>`;
+  return `<h1 class="sec">Categorías</h1><div class="cts">${S.d.cats.map(c=>{const n=S.d.prods.filter(p=>p.c===c.id).length;return `<a class="ct" href="#/c/${esc(c.id)}"><span class="qi lg c-${GS.ck(c.id)}" aria-hidden="true">${GS.catIco(c,34)}</span><b>${esc(c.n)}</b><small>${n} ${n===1?"producto":"productos"}</small></a>`}).join("")}</div>`;
 }
 function catV(id){
   const c=S.d.cats.find(x=>x.id===id);if(!c)return nf();
-  return `<p class="bc"><a href="#/categorias">Categorías</a> / ${esc(c.n)}</p><h1 class="sec">${c.e} ${esc(c.n)}</h1>${tools(false)}<div class="grid" id="grid" data-cat="${esc(c.id)}"></div>`;
+  return `<p class="bc"><a href="#/categorias">Categorías</a> / ${esc(c.n)}</p><h1 class="sec hd"><span class="qi sm c-${GS.ck(c.id)}" aria-hidden="true">${GS.catIco(c,22)}</span>${esc(c.n)}</h1>${tools(false)}<div class="grid" id="grid" data-cat="${esc(c.id)}"></div>`;
 }
-const ofV=()=>`<h1 class="sec">🔥 Ofertas</h1>${tools(false)}<div class="grid" id="grid" data-off="1"></div>`;
+const ofV=()=>`<h1 class="sec hd"><span class="qi sm c-off" aria-hidden="true">${GS.ico("flame",22)}</span>Ofertas</h1>${tools(false)}<div class="grid" id="grid" data-off="1"></div>`;
 function prod(id){
   const p=P(id);if(!p)return nf();
   const c=C(p.c),d=S.d,rel=d.prods.filter(x=>x.c===p.c&&x.i!==p.i).slice(0,4);
-  return `<p class="bc"><a href="#/">Inicio</a> / <a href="#/c/${esc(p.c)}">${esc(c.n)}</a></p><article class="pd"><div class="ph big c-${esc(p.c)}"><span aria-hidden="true">${c.e}</span>${p.m?img(p):"<em>Foto pendiente</em>"}</div>
+  return `<p class="bc"><a href="#/">Inicio</a> / <a href="#/c/${esc(p.c)}">${esc(c.n)}</a></p><article class="pd"><div class="ph big c-${GS.ck(p.c)}"><span class="ic" aria-hidden="true">${GS.catIco(c,96)}</span>${p.m?img(p):"<em>Foto pendiente</em>"}</div>
 <div class="info"><h1>${esc(p.n)}</h1><p class="pr big"><b>${fmt(p.p)}</b>${p.o?`<s>${fmt(p.o)}</s>`:""}</p><p class="note">${esc(p.e)}. ${p.s?"Disponible":"Agotado por ahora"}</p><p>${esc(p.d)}</p>
 <ul class="ft">${p.f.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><h2>Métodos de pago</h2><ul class="tags">${p.g.map(k=>`<li>${esc(d.pagos[k]||k)}</li>`).join("")}</ul>
 <h2>Envío</h2><p>${esc(d.envio)}</p><div class="acts"><button class="btn" data-add="${esc(p.i)}"${p.s?"":" disabled"}>${p.s?"Agregar al carrito":"Agotado"}</button></div></div></article>
@@ -83,6 +84,7 @@ function route(keep){
   else if(h[0]==="favoritos"){v=favV();t="Favoritos - "+t}
   else v=home();
   app.innerHTML=v;document.title=t;
+  if(!keep){app.classList.remove("pg");void app.offsetWidth;app.classList.add("pg")}
   if($("#grid")){const s=$("#sort");if(s)s.value=S.sort;drawGrid()}
   if($("#sum"))CT().updSum();
   if($("#bnt"))GS.bannerInit();
@@ -91,10 +93,21 @@ function route(keep){
 }
 GS.route=route;
 
+/* Efecto "volar al carrito" (solo en nivel std; un puntito que viaja hasta el icono del carrito) */
+function fly(btn){
+  if(GS.fx!=="std"||!btn||!btn.animate)return;
+  const cart=$("#tab [data-tab=cart] svg")||$(".cartbtn svg");if(!cart)return;
+  const a=btn.getBoundingClientRect(),b=cart.getBoundingClientRect();if(!a.width||!b.width)return;
+  const d=document.createElement("i");d.className="fly";document.body.appendChild(d);
+  const x0=a.left+a.width/2-9,y0=a.top+a.height/2-9,x1=b.left+b.width/2-9,y1=b.top+b.height/2-9;
+  const an=d.animate([{transform:`translate3d(${x0}px,${y0}px,0) scale(1)`,opacity:1},{transform:`translate3d(${(x0+x1)/2}px,${Math.min(y0,y1)-60}px,0) scale(.8)`,opacity:1,offset:.5},{transform:`translate3d(${x1}px,${y1}px,0) scale(.3)`,opacity:.4}],{duration:620,easing:"cubic-bezier(.4,0,.6,1)"});
+  an.onfinish=an.oncancel=()=>d.remove();
+}
+
 document.addEventListener("click",e=>{
   if(e.target.id==="retry")return location.reload();
   const b=e.target.closest&&e.target.closest("[data-add],[data-fav],[data-q]");if(!b||!S.d)return;
-  if(b.dataset.add!==undefined){const p=P(b.dataset.add);if(CT().add(b.dataset.add,1))toast("Agregado: "+p.n)}
+  if(b.dataset.add!==undefined){const p=P(b.dataset.add);if(CT().add(b.dataset.add,1)){toast("Agregado: "+p.n);fly(b)}}
   else if(b.dataset.fav!==undefined){const i=S.fav.indexOf(b.dataset.fav);i<0?S.fav.push(b.dataset.fav):S.fav.splice(i,1);CT().save();b.setAttribute("aria-pressed",i<0);if(/favoritos/.test(location.hash))route(true)}
   else if(b.dataset.q!==undefined){CT().add(b.dataset.q,+b.dataset.d);route(true)}
 });
