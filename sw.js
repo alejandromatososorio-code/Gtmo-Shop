@@ -1,4 +1,4 @@
-const V="gs-v5",SHELL=["./","index.html","css/styles.css","js/config.js","js/util.js","js/cuenta.js","js/auth.js","js/pedido.js","js/shell.js","js/app.js","manifest.webmanifest","img/icon.svg"];
+const V="gs-v6",SHELL=["./","index.html","css/styles.css","js/config.js","js/tema.js","js/util.js","js/iconos.js","js/cuenta.js","js/auth.js","js/pedido.js","js/shell.js","js/app.js","manifest.webmanifest","img/icon.svg"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 /* Red primero: siempre se descarga la versión nueva; la copia guardada solo sirve si no hay internet.
