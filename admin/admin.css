@@ -1,6 +1,37 @@
+/* Panel de administración · usa las variables de la tienda (claro/oscuro) */
+main{max-width:860px;margin:0 auto;padding:.8rem}
 .kpi .box{margin-top:0}.kpi .big{overflow-wrap:anywhere;font-size:1.6rem;color:var(--accent)}.kpi span{color:var(--mute);font-size:.9rem}
-.box textarea{width:100%;padding:.7rem;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);font:inherit}
+.box textarea{width:100%;padding:.7rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
 .tools input[type=search]{flex:1;min-width:0;padding:.6rem;border:1px solid var(--line);border-radius:10px}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:.7rem;display:grid;gap:.4rem}
-.ghost{background:#fff;color:var(--text);border:1px solid var(--line)}.danger{background:var(--hot)}.lines small{color:var(--mute)}
-.ped li{display:block}.pa{display:grid;gap:.5rem;margin-top:.6rem}.pa select,.pa input[data-k=nota]{padding:.5rem;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);min-height:44px}.lines .ft{margin:.3rem 0}
+.ghost{background:var(--card);color:var(--text);border:1px solid var(--line)}.danger{background:var(--hot);color:#fff}.lines small{color:var(--mute)}
+.ped li{display:block}.pa{display:grid;gap:.5rem;margin-top:.6rem}.pa select,.pa input[data-k=nota]{padding:.5rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);min-height:44px}.lines .ft{margin:.3rem 0}
+.row{display:flex;gap:.6rem;align-items:center}.row .btn{margin-top:0;flex:none}
+.fc select{width:100%;padding:.6rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);margin-bottom:.6rem}
+/* lista de productos */
+.plist .pi{flex-wrap:wrap;align-items:flex-start}
+.th{position:relative;flex:none;width:64px;height:64px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:1.7rem;overflow:hidden}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.th i{font-style:normal}
+.pb{flex:1;min-width:0;display:grid;gap:.15rem}.pb b{overflow-wrap:anywhere}
+.st{justify-self:start;font-size:.78rem;font-weight:700;padding:.1rem .55rem;border-radius:99px}
+.st-disp{background:#dcfce7;color:#14532d}.st-agot{background:#fef3c7;color:#78350f}.st-oculto{background:#e5e7eb;color:#374151}
+.pk{display:flex;flex-wrap:wrap;gap:.4rem;width:100%}.pk .btn{margin-top:0;flex:1 1 auto;padding:.5rem .7rem;font-size:.9rem}
+.pi.oculto{opacity:.72}.vacio{display:block!important;color:var(--mute);text-align:center}
+/* formulario */
+.pform{margin-top:.4rem}.fh{display:flex;align-items:center;gap:.7rem}.fh .btn{margin-top:0}
+.foto{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.fp{width:140px;height:140px;flex:none;border-radius:var(--r);background:var(--soft);border:1px dashed var(--line);display:grid;place-items:center;overflow:hidden;color:var(--mute)}
+.fp img{width:100%;height:100%;object-fit:cover}
+.fa{display:grid;gap:.5rem;justify-items:start;flex:1;min-width:170px}.fa .btn{margin-top:0;cursor:pointer}
+.two{display:grid;gap:.8rem;grid-template-columns:1fr 1fr}
+@media(max-width:380px){.two{grid-template-columns:1fr}}
+.fe{color:var(--hot-t);font-size:.82rem;min-height:0}.fe:empty{display:none}
+label.bad input,label.bad select,label.bad textarea,fieldset:has(.bad),label.bad{border-color:var(--hot)}
+label.bad input,label.bad select{border:1.5px solid var(--hot)}
+.err{padding:.7rem .9rem;border-radius:10px;background:#fee2e2;color:#7f1d1d;font-weight:600}
+[data-theme=dark] .err{background:#451a1a;color:#fecaca}
+.sw{padding:.6rem;border:1px solid var(--line);border-radius:10px}
+.adv{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;display:grid;gap:.6rem}.adv summary{cursor:pointer;font-weight:600;min-height:32px}
+.sb{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:.5rem;padding:.7rem 0;background:var(--card);border-top:1px solid var(--line);margin-top:.4rem}.sb .btn{flex:1 1 auto}
+/* editor de categorías y pagos */
+.er{display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem}.er input{flex:1;min-width:0;padding-right:.7rem}.er .em{flex:none;width:64px;text-align:center;font-size:1.2rem}.er .btn{margin-top:0;flex:none}
