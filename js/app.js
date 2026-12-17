@@ -2,7 +2,8 @@
 (function(){"use strict";
 const {$,$$,esc,norm,fmt,toast,S}=GS,app=$("#app"),CT=()=>GS.cart;
 const P=id=>S.d.prods.find(p=>p.i===id),C=id=>S.d.cats.find(c=>c.id===id)||{n:"",e:"📦"};
-const img=p=>p.m?`<img src="img/productos/${esc(p.m)}" alt="" width="300" height="300" loading="lazy" decoding="async">`:"";
+const src=m=>/^u_/.test(m)?"/api/img/"+m:"img/productos/"+m;
+const img=p=>p.m?`<img src="${esc(src(p.m))}" alt="" width="300" height="300" loading="lazy" decoding="async">`:"";
 addEventListener("error",e=>{if(e.target&&e.target.tagName==="IMG"&&!e.target.closest("#acct,.av"))e.target.remove()},true);
 
 function card(p){
