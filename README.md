@@ -35,6 +35,12 @@ Panel › Clientes: lista, CSV y copiar correos. **Solo escribe a quienes tienen
 ## Banners y avisos
 Panel › Ajustes: una línea por banner `Título|Subtítulo|Botón|enlace|color|imagen`. Imágenes opcionales en `img/banners/`.
 
+## Panel: productos, fotos y existencias (nuevo)
+- **Fotos:** en Productos › Editar/Nuevo toca «Subir foto desde la galería». La foto se reduce sola en tu teléfono y se guarda en la base D1 (gratis, sin tarjeta). No hay que tocar la carpeta `img/`. Las fotos antiguas de `img/productos/` siguen funcionando.
+- **Agotado / quitar:** en la lista de productos, «Marcar agotado» (sigue visible con la etiqueta), «Quitar de la tienda» (se oculta, se puede volver a mostrar) y, dentro de Editar, «Eliminar» (definitivo).
+- **Categorías y métodos de pago:** Ajustes › añade o quita con los botones (ya no hay que escribir `clave=Nombre`). Si la base aún no los tenía, el panel usa los de ejemplo y se guardan con el primer producto.
+- No hace falta ejecutar ningún SQL nuevo: la tabla `imagenes` se crea sola al subir la primera foto.
+
 ## Importante
 - Secretos (`ADMIN_PASSWORD`, `SESSION_SECRET`) solo en Cloudflare, nunca en el repositorio.
 - Antes de vender de verdad, reemplaza los productos de muestra desde el panel.
