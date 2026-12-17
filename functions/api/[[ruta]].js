@@ -25,6 +25,15 @@ const banners=(Array.isArray(d.banners)?d.banners:[]).slice(0,8).map(x=>({t:t(x&
 const avisos=(Array.isArray(d.avisos)?d.avisos:[]).slice(0,10).map(v=>t(v,200)).filter(Boolean);
 return t(d.marca,40)&&wa&&Object.keys(pagos).length&&cats.length?{marca:t(d.marca,40),wa,envio:t(d.envio,300),pagos,cats,banners,avisos}:null}
 const pj=r=>({i:r.id,n:r.n,c:r.c,p:r.p,...(r.o?{o:r.o}:{}),e:r.e,s:r.s,d:r.d,f:JSON.parse(r.f),g:JSON.parse(r.g),...(r.m?{m:r.m}:{}),...(r.t==="g"?{t:"g"}:{})});
+const DEF={marca:"Gtmo Shop",wa:"5356799321",envio:"Entrega a domicilio en Guantánamo (el coste depende de la zona) o recogida. Se confirma por WhatsApp.",pagos:{ce:"Efectivo CUP",ct:"Transferencia CUP",pp:"PayPal",zl:"Zelle"},cats:[{id:"electro",n:"Electrodomésticos",e:"🔌"},{id:"tec",n:"Tecnología",e:"📱"},{id:"hogar",n:"Hogar",e:"🏠"},{id:"ropa",n:"Ropa",e:"👕"},{id:"alim",n:"Alimentos",e:"🛒"}]};
+// Si la base aún no tiene categorías o métodos de pago guardados, el panel usa estos por defecto (y se guardan con el primer producto)
+const completa=c=>({...c,marca:c.marca||DEF.marca,wa:c.wa||DEF.wa,envio:c.envio==null?DEF.envio:c.envio,pagos:c.pagos&&Object.keys(c.pagos).length?c.pagos:DEF.pagos,cats:c.cats&&c.cats.length?c.cats:DEF.cats});
+const configCompleta=c=>!!(c.marca&&c.wa&&c.pagos&&Object.keys(c.pagos).length&&c.cats&&c.cats.length);
+function errProd(d,c){d=d||{};const f=[];if(!t(d.n,100))f.push("el nombre");if(!(num(d.p)>0))f.push("el precio");if(!(c.cats||[]).some(x=>x.id===t(d.c,30)))f.push("la categoría");if(!lista(d.g,8,4).some(k=>c.pagos&&c.pagos[k]))f.push("al menos un método de pago");return f.length?"Revisa: "+f.join(", ")+".":""}
+// Fotos subidas desde el panel: se guardan en D1 (gratis, sin tarjeta). Identificador = huella de la imagen
+const IMG_DDL="CREATE TABLE IF NOT EXISTS imagenes(id TEXT PRIMARY KEY,mime TEXT NOT NULL,b TEXT NOT NULL,ts INTEGER NOT NULL)";
+const tipoImg=x=>x.startsWith("\xff\xd8\xff")?"image/jpeg":x.startsWith("\x89PNG")?"image/png":(x.startsWith("RIFF")&&x.slice(8,12)==="WEBP")?"image/webp":null;
+const limpiaImg=async db=>{try{await db.prepare("DELETE FROM imagenes WHERE ts<? AND id NOT IN (SELECT m FROM productos WHERE m<>'')").bind(Date.now()-36e5).run()}catch(e){}};
 async function conf(db){const r=await db.prepare("SELECT k,v FROM config").all(),c={};for(const x of r.results)c[x.k]=JSON.parse(x.v);return c}
 const setConf=(db,c)=>Object.entries(c).map(([k,v])=>db.prepare("INSERT INTO config(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k,JSON.stringify(v)));
 const up=(db,p)=>db.prepare("INSERT INTO productos(id,n,c,p,o,e,s,d,f,g,m,t,prov,com,act) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET n=excluded.n,c=excluded.c,p=excluded.p,o=excluded.o,e=excluded.e,s=excluded.s,d=excluded.d,f=excluded.f,g=excluded.g,m=excluded.m,t=excluded.t,prov=excluded.prov,com=excluded.com,act=excluded.act").bind(p.i,p.n,p.c,p.p,p.o,p.e,p.s,p.d,JSON.stringify(p.f),JSON.stringify(p.g),p.m,p.t,p.prov,p.com,p.act);
@@ -36,6 +45,11 @@ if(ruta==="catalogo"&&m==="GET"){const key=new Request(url.origin+"/api/catalogo
 const c=await conf(db);if(!c.marca)return J({error:"Catálogo vacío"},503);
 const p=await db.prepare("SELECT * FROM productos WHERE act=1 ORDER BY rowid").all();
 r=J({marca:c.marca,wa:c.wa,pagos:c.pagos,envio:c.envio,cats:c.cats,banners:c.banners||[],avisos:c.avisos||[],prods:p.results.map(pj)},200,{"cache-control":"public, max-age=60"});await caches.default.put(key,r.clone());return r}
+if(ruta.startsWith("img/")&&m==="GET"){const id=ruta.slice(4);if(!/^u_[\w-]{10,32}$/.test(id))return J({error:"No encontrado"},404);
+const key=new Request(url.origin+"/api/img/"+id);let r=await caches.default.match(key);if(r)return r;
+let f=null;try{f=await db.prepare("SELECT mime,b FROM imagenes WHERE id=?").bind(id).first()}catch(e){}
+if(!f)return J({error:"No encontrado"},404);const s=atob(f.b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
+r=new Response(u,{headers:{"content-type":f.mime,"cache-control":"public, max-age=31536000, immutable","x-content-type-options":"nosniff"}});await caches.default.put(key,r.clone());return r}
 let b={};if(m!=="GET"){const o=req.headers.get("origin");if(o&&o!==url.origin)return J({error:"Origen no permitido"},403);
 if(m!=="DELETE"){if(!(req.headers.get("content-type")||"").includes("json"))return J({error:"Tipo no soportado"},415);b=await req.json().catch(()=>null);if(!b)return J({error:"JSON no válido"},400)}}
 if(ruta==="evento"&&m==="POST"){const tp=b.t==="v"||b.t==="w"?b.t:null,id=/^[\w-]{1,20}$/.test(b.id||"")?b.id:null;if(!tp||!id)return J({error:"Datos no válidos"},400);
@@ -84,10 +98,19 @@ if(ruta==="admin/datos"&&m==="GET"){const d7=new Date(Date.now()-6*864e5).toISOS
 const[c,p,ev,top,hoy]=await Promise.all([conf(db),db.prepare("SELECT * FROM productos ORDER BY rowid").all(),db.prepare("SELECT tipo,SUM(n) n FROM eventos WHERE dia>=? GROUP BY tipo").bind(d7).all(),
 db.prepare("SELECT pid,SUM(n) n FROM eventos WHERE tipo='v' AND dia>=? GROUP BY pid ORDER BY n DESC LIMIT 5").bind(d7).all(),db.prepare("SELECT COALESCE(SUM(n),0) n FROM eventos WHERE tipo='w' AND dia=?").bind(DIA()).first()]);
 const[pd,ld,pr]=await Promise.all([db.prepare("SELECT id,ref,ts,est,cli,zona,pago,lin,total,com,cob,nota,det FROM pedidos ORDER BY id DESC LIMIT 300").all(),db.prepare("SELECT email,nombre,tel,muni,zona,mk,ts FROM leads ORDER BY ts DESC LIMIT 3000").all(),db.prepare("SELECT n,tel,nota,com FROM proveedores ORDER BY n").all()]);
-return J({ped:pd.results.map(o=>({...o,lin:JSON.parse(o.lin),det:JSON.parse(o.det||"{}")})),leads:ld.results,provs:pr.results,config:c,prods:p.results.map(r=>({...pj(r),prov:r.prov,com:r.com,act:r.act})),ev:ev.results,top:top.results,hoy:hoy.n})}
+return J({ped:pd.results.map(o=>({...o,lin:JSON.parse(o.lin),det:JSON.parse(o.det||"{}")})),leads:ld.results,provs:pr.results,config:completa(c),prods:p.results.map(r=>({...pj(r),prov:r.prov,com:r.com,act:r.act})),ev:ev.results,top:top.results,hoy:hoy.n})}
 if(ruta.startsWith("admin/cliente/")&&m==="DELETE"){await db.prepare("DELETE FROM leads WHERE email=?").bind(decodeURIComponent(ruta.slice(14)).toLowerCase()).run();return J({ok:true})}
-if(ruta==="admin/producto"&&m==="POST"){const p=valProd(b);if(!p)return J({error:"Revisa nombre, categoría y precio"},400);await up(db,p).run();await purge();return J({ok:true,id:p.i})}
-if(ruta.startsWith("admin/producto/")&&m==="DELETE"){await db.prepare("DELETE FROM productos WHERE id=?").bind(ruta.slice(15)).run();await purge();return J({ok:true})}
+if(ruta==="admin/producto"&&m==="POST"){const c0=await conf(db),c=completa(c0),er=errProd(b,c);if(er)return J({error:er},400);const p=valProd(b);if(!p)return J({error:"Revisa nombre, categoría y precio"},400);
+const st=[up(db,p)];if(!configCompleta(c0))st.unshift(...setConf(db,{marca:c.marca,wa:c.wa,envio:c.envio,pagos:c.pagos,cats:c.cats,banners:c0.banners||[],avisos:c0.avisos||[]}));
+await db.batch(st);await limpiaImg(db);await purge();return J({ok:true,id:p.i})}
+if(ruta==="admin/estado"&&m==="POST"){const i=t(b.i,20).replace(/[^\w-]/g,""),a=[],v=[];if(!i)return J({error:"Datos no válidos"},400);
+if(b.s!==undefined){a.push("s=?");v.push(b.s?1:0)}if(b.act!==undefined){a.push("act=?");v.push(b.act?1:0)}if(!a.length)return J({error:"Datos no válidos"},400);
+await db.prepare("UPDATE productos SET "+a.join(",")+" WHERE id=?").bind(...v,i).run();await purge();return J({ok:true})}
+if(ruta==="admin/imagen"&&m==="POST"){const s=String(b.data||"").replace(/^data:[^,]*,/,"");if(!/^[A-Za-z0-9+/]+=*$/.test(s)||s.length>480000)return J({error:"La foto es demasiado grande o no es válida"},400);
+let x;try{x=atob(s)}catch(e){return J({error:"Foto no válida"},400)}const mime=tipoImg(x);if(!mime)return J({error:"Usa una foto JPG, PNG o WebP"},400);
+const id="u_"+(await sha(s)).slice(0,16);await db.prepare(IMG_DDL).run();
+await db.prepare("INSERT INTO imagenes(id,mime,b,ts) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET ts=excluded.ts").bind(id,mime,s,Date.now()).run();return J({ok:true,id})}
+if(ruta.startsWith("admin/producto/")&&m==="DELETE"){await db.prepare("DELETE FROM productos WHERE id=?").bind(ruta.slice(15)).run();await limpiaImg(db);await purge();return J({ok:true})}
 if(ruta==="admin/config"&&m==="POST"){const c=valConf(b);if(!c)return J({error:"Revisa marca, WhatsApp, pagos y categorías"},400);await db.batch(setConf(db,c));await purge();return J({ok:true})}
 if(ruta==="admin/pedido"&&m==="POST"){const id=num(b.id),est=["nuevo","confirmado","entregado","cancelado"].includes(b.est)?b.est:null;if(!id||!est)return J({error:"Datos no válidos"},400);
 await db.prepare("UPDATE pedidos SET est=?,cob=?,nota=? WHERE id=?").bind(est,b.cob?1:0,t(b.nota,300),id).run();return J({ok:true})}
