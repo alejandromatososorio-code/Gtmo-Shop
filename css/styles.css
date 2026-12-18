@@ -297,3 +297,9 @@ dialog.bv{width:min(92vw,420px);border-radius:28px;overflow:auto;animation:dlgin
 @media(prefers-reduced-motion:reduce){.grid>.card,.hs>.card,#app.pg,dialog.wl,dialog.sheet,.heart{animation:none}.fav[aria-pressed=true] svg{animation:none}body{transition:none}}
 @media(min-width:900px){#toast{bottom:1.4rem}.drawer{border-radius:0 24px 24px 0}}
 @media(max-width:380px){.bn-art{width:80px;height:80px;margin-top:-40px;right:.7rem}.bn-art svg{width:40px;height:40px}.bn-s:has(.bn-art) .bn-tx{max-width:calc(100% - 92px)}}
+/* Precios por método de pago */
+.alt{display:block;color:var(--mute);font-size:.78rem;line-height:1.35}
+.pgo{display:grid;gap:.5rem;margin:.2rem 0 .6rem}
+.pgb{width:100%;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem .9rem;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);text-align:left;min-height:48px;cursor:pointer}
+.pgb[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.pgb b{white-space:nowrap}
