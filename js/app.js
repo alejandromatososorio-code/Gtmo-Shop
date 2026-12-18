@@ -6,11 +6,15 @@ const src=m=>/^u_/.test(m)?"/api/img/"+m:"img/productos/"+m;
 const img=p=>p.m?`<img src="${esc(src(p.m))}" alt="" width="300" height="300" loading="lazy" decoding="async">`:"";
 addEventListener("error",e=>{if(e.target&&e.target.tagName==="IMG"&&!e.target.closest("#acct,.av"))e.target.remove()},true);
 
+const otros=p=>{if(!p.pr)return"";const ks=p.g.filter(k=>k!==p.pb&&GS.pp(p,k)!=null);return ks.length?`<small class="alt">${ks.map(k=>esc(GS.pagoName(k))+" "+GS.mon(GS.pp(p,k),GS.mm(k))).join(" · ")}</small>`:""};
+function selPago(p){const ks=p.g.filter(k=>GS.pp(p,k)!=null);return ks.includes(S.pago)?S.pago:(ks.includes(p.pb)?p.pb:ks[0])}
+const opcionesPago=p=>{const ks=p.g.filter(k=>GS.pp(p,k)!=null),sel=selPago(p);if(!ks.length)return"";
+return `<h2>Elige cómo pagar</h2><ul class="pgo" data-pid="${esc(p.i)}">${ks.map(k=>`<li><button type="button" class="pgb" data-pg="${esc(k)}" aria-pressed="${k===sel}"><span>${esc(GS.pagoName(k))}</span><b>${GS.mon(GS.pp(p,k),GS.mm(k))}</b></button></li>`).join("")}</ul>`};
 function card(p){
   const c=C(p.c),off=p.o?Math.round((1-p.p/p.o)*100):0,f=S.fav.includes(p.i);
   return `<article class="card"><a class="ph c-${GS.ck(p.c)}" href="#/p/${esc(p.i)}" aria-label="${esc(p.n)}"><span class="ic" aria-hidden="true">${GS.catIco(c,64)}</span>${img(p)}${off?`<i class="tag">-${off}%</i>`:""}${p.s?"":`<i class="tag out">Agotado</i>`}</a>
 <div class="bd"><h3><a href="#/p/${esc(p.i)}">${esc(p.n)}</a></h3><button class="fav" data-fav="${esc(p.i)}" aria-pressed="${f}" aria-label="Guardar ${esc(p.n)} en favoritos">${GS.ico("heart",22)}</button>
-<p class="pr"><b>${fmt(p.p)}</b>${p.o?`<s>${fmt(p.o)}</s>`:""}</p><button class="btn sm" data-add="${esc(p.i)}"${p.s?"":" disabled"}>${p.s?GS.ico("cartplus",18,2)+" Agregar":"Agotado"}</button></div></article>`;
+<p class="pr"><b>${GS.main(p)}</b>${p.o?`<s>${GS.mon(p.o,p.mn)}</s>`:""}</p>${otros(p)}<button class="btn sm" data-add="${esc(p.i)}"${p.s?"":" disabled"}>${p.s?GS.ico("cartplus",18,2)+" Agregar":"Agotado"}</button></div></article>`;
 }
 const tools=(chk)=>`<div class="tools"><span id="cnt" aria-live="polite"></span>${chk?`<label class="chk"><input type="checkbox" id="off"${S.off?" checked":""}> Solo ofertas</label>`:""}<label>Ordenar <select id="sort"><option value="rel">Destacados</option><option value="asc">Menor precio</option><option value="desc">Mayor precio</option></select></label></div>`;
 function quick(){
@@ -28,7 +32,7 @@ function home(){
 }
 function lista(cat,off){
   const q=S.q.trim(),a=S.d.prods.filter(p=>(!cat||p.c===cat)&&(!off||p.o)&&(!q||norm(p.n+" "+p.d).includes(norm(q))));
-  if(S.sort==="asc")a.sort((x,y)=>x.p-y.p);if(S.sort==="desc")a.sort((x,y)=>y.p-x.p);return a;
+  const cp=x=>x.cp||x.p;if(S.sort==="asc")a.sort((x,y)=>cp(x)-cp(y));if(S.sort==="desc")a.sort((x,y)=>cp(y)-cp(x));return a;
 }
 function drawGrid(){
   const g=$("#grid");if(!g)return;
@@ -49,8 +53,8 @@ function prod(id){
   const p=P(id);if(!p)return nf();
   const c=C(p.c),d=S.d,rel=d.prods.filter(x=>x.c===p.c&&x.i!==p.i).slice(0,4);
   return `<p class="bc"><a href="#/">Inicio</a> / <a href="#/c/${esc(p.c)}">${esc(c.n)}</a></p><article class="pd"><div class="ph big c-${GS.ck(p.c)}"><span class="ic" aria-hidden="true">${GS.catIco(c,96)}</span>${p.m?img(p):"<em>Foto pendiente</em>"}</div>
-<div class="info"><h1>${esc(p.n)}</h1><p class="pr big"><b>${fmt(p.p)}</b>${p.o?`<s>${fmt(p.o)}</s>`:""}</p><p class="note">${esc(p.e)}. ${p.s?"Disponible":"Agotado por ahora"}</p><p>${esc(p.d)}</p>
-<ul class="ft">${p.f.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><h2>Métodos de pago</h2><ul class="tags">${p.g.map(k=>`<li>${esc(d.pagos[k]||k)}</li>`).join("")}</ul>
+<div class="info"><h1>${esc(p.n)}</h1><p class="pr big"><b id="pbig">${p.pr?GS.mon(GS.pp(p,selPago(p)),GS.mm(selPago(p))):GS.main(p)}</b>${p.o&&(!p.pr||selPago(p)===p.pb)?`<s id="pold">${GS.mon(p.o,p.mn)}</s>`:""}</p><p class="note">${esc(p.e)}. ${p.s?"Disponible":"Agotado por ahora"}</p><p>${esc(p.d)}</p>
+<ul class="ft">${p.f.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${p.pr?opcionesPago(p):`<h2>Métodos de pago</h2><ul class="tags">${p.g.map(k=>`<li>${esc(d.pagos[k]||k)}</li>`).join("")}</ul>`}
 <h2>Envío</h2><p>${esc(d.envio)}</p><div class="acts"><button class="btn" data-add="${esc(p.i)}"${p.s?"":" disabled"}>${p.s?"Agregar al carrito":"Agotado"}</button></div></div></article>
 ${rel.length?`<h2 class="sec">Más de ${esc(c.n)}</h2><div class="grid">${rel.map(card).join("")}</div>`:""}`;
 }
@@ -107,6 +111,10 @@ function fly(btn){
 
 document.addEventListener("click",e=>{
   if(e.target.id==="retry")return location.reload();
+  const pg=e.target.closest&&e.target.closest("[data-pg]");
+  if(pg&&S.d){const ul=pg.closest(".pgo"),p=P(ul&&ul.dataset.pid);if(!p)return;S.pago=pg.dataset.pg;GS.ls.set("pago",S.pago);
+    ul.querySelectorAll("[data-pg]").forEach(x=>x.setAttribute("aria-pressed",x===pg));
+    const big=$("#pbig");if(big)big.textContent=GS.mon(GS.pp(p,S.pago),GS.mm(S.pago));const old=$("#pold");if(old)old.hidden=S.pago!==p.pb;return}
   const b=e.target.closest&&e.target.closest("[data-add],[data-fav],[data-q]");if(!b||!S.d)return;
   if(b.dataset.add!==undefined){const p=P(b.dataset.add);if(CT().add(b.dataset.add,1)){toast("Agregado: "+p.n);fly(b)}}
   else if(b.dataset.fav!==undefined){const i=S.fav.indexOf(b.dataset.fav);i<0?S.fav.push(b.dataset.fav):S.fav.splice(i,1);CT().save();b.setAttribute("aria-pressed",i<0);if(/favoritos/.test(location.hash))route(true)}
@@ -130,6 +138,6 @@ if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWor
 GS.paintHead();
 if(GS.auth)GS.auth.init();
 fetch("/api/catalogo").then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch("data/catalogo.json").then(r=>r.json()))
-.then(d=>{S.d=d;if(!d.pagos[S.pago])S.pago=Object.keys(d.pagos)[0];CT().save();route();GS.syncPendiente();setTimeout(GS.bienvenida,500)})
+.then(d=>{S.d=d;if(S.pago&&!d.pagos[S.pago])S.pago="";CT().save();route();GS.syncPendiente();setTimeout(GS.bienvenida,500)})
 .catch(()=>{app.innerHTML=`<section class="box"><h1>No pudimos cargar el catálogo</h1><p>Revisa tu conexión e inténtalo de nuevo.</p><button class="btn" id="retry">Reintentar</button></section>`});
 })();
