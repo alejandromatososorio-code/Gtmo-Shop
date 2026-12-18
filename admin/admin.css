@@ -35,3 +35,10 @@ label.bad input,label.bad select{border:1.5px solid var(--hot)}
 .sb{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:.5rem;padding:.7rem 0;background:var(--card);border-top:1px solid var(--line);margin-top:.4rem}.sb .btn{flex:1 1 auto}
 /* editor de categorías y pagos */
 .er{display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem}.er input{flex:1;min-width:0;padding-right:.7rem}.er .em{flex:none;width:64px;text-align:center;font-size:1.2rem}.er .btn{margin-top:0;flex:none}
+/* precios por método */
+.pr-row{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.4rem 0;border-bottom:1px solid var(--line)}
+.pr-row>span{flex:1 1 9rem;display:grid;font-weight:600}.pr-row small{color:var(--mute);font-weight:400}
+.pr-row input{width:8.5rem;padding:.5rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.pr-row input:disabled{opacity:.75}.pr-row.man input{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}.pr-row .btn{margin-top:0}
+.er.pg{flex-wrap:wrap}.er.pg input[data-f=n]{flex:1 1 100%}.er.pg select{flex:none;width:5.5rem;padding:.5rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.rc{display:flex;align-items:center;gap:.25rem;flex:none}.rc input{width:5rem;flex:none!important}
