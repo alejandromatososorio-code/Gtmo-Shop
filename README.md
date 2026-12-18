@@ -41,6 +41,14 @@ Panel › Ajustes: una línea por banner `Título|Subtítulo|Botón|enlace|color
 - **Categorías y métodos de pago:** Ajustes › añade o quita con los botones (ya no hay que escribir `clave=Nombre`). Si la base aún no los tenía, el panel usa los de ejemplo y se guardan con el primer producto.
 - No hace falta ejecutar ningún SQL nuevo: la tabla `imagenes` se crea sola al subir la primera foto.
 
+## Precios en varias monedas (nuevo)
+- **Ajustes › Cambio de moneda:** pon cuántos CUP vale 1 USD (ej. 970). Al cambiarlo, los precios calculados de toda la tienda se actualizan solos.
+- **Ajustes › Métodos de pago:** cada método tiene su moneda (CUP o USD) y un recargo en % (ej. Zelle +4).
+- **Producto:** escribes UN precio y eliges en qué método está puesto (el principal, p. ej. Efectivo USD). Debajo ves el precio de cada método calculado solo; puedes corregir cualquiera a mano («↺ Auto» lo devuelve al cálculo).
+- **Tienda:** el catálogo muestra el precio principal y, debajo, el de los otros métodos. El cliente elige cómo pagar en el producto o en el carrito; el pedido de WhatsApp lleva el método elegido y el total en esa moneda (el domicilio se convierte con la misma tasa).
+- Productos antiguos (sin método principal) se siguen tratando como precio en CUP.
+- No hace falta ejecutar SQL: las columnas nuevas se crean solas.
+
 ## Importante
 - Secretos (`ADMIN_PASSWORD`, `SESSION_SECRET`) solo en Cloudflare, nunca en el repositorio.
 - Antes de vender de verdad, reemplaza los productos de muestra desde el panel.
